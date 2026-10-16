@@ -1,477 +1,393 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from "react-native";
+import Animated, {
+  Easing,
+  FadeInDown,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import Svg, { Path, Defs, LinearGradient, Stop } from "react-native-svg";
-import { useTheme, fonts } from "@/theme";
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { useTheme } from "@/theme";
+import { Screen } from "@/components/Screen";
+import { PressableScale } from "@/components/PressableScale";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { Skeleton } from "@/components/Skeleton";
 import { useAccounts } from "@/features/accounts/hooks";
 import { AccountsCarousel } from "@/features/accounts/components/AccountsCarousel";
 import { AddAccountModal } from "@/features/accounts/components/AddAccountModal";
 import { formatMoney } from "@/lib/money";
-import { getGreeting } from "@/lib/dates";
+import { getGreeting, getMonthBounds } from "@/lib/dates";
 import {
-  Bell,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
   Eye,
   EyeOff,
+  Landmark,
   Plus,
-  ArrowUp,
-  ArrowRightLeft,
-  MoreHorizontal,
-  TrendingDown,
-  TrendingUp,
-  ChevronRight,
-  BarChart3,
+  Settings,
+  type LucideIcon,
 } from "lucide-react-native";
 
-export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const { data: accounts = [], isLoading } = useAccounts();
-  const [addAccountVisible, setAddAccountVisible] = useState(false);
-  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
-  const [overviewPeriod, setOverviewPeriod] = useState<"month" | "week" | "today">("month");
+type Period = "today" | "week" | "month";
 
-  // Spendable balance calculation
-  const spendableAccounts = accounts.filter((a) => a.include_in_spendable && !a.is_archived);
-  const totalSpendableBalance = spendableAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
+const PERIOD_OPTIONS: { id: Period; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+];
 
-  const greeting = getGreeting();
-  const userName = "Shivam";
+const VS_LABEL: Record<Period, string> = {
+  today: "vs yesterday",
+  week: "vs last week",
+  month: "vs last month",
+};
 
-  const handleToggleBalance = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setIsBalanceHidden((prev) => !prev);
-  };
+// TODO(Phase 1): replace with real aggregates once transactions are saved.
+// Sample numbers so the layout can be judged; amounts are integer paise.
+const SAMPLE_OVERVIEW: Record<
+  Period,
+  { incomePaise: number; incomeChangePct: number; expensePaise: number; expenseChangePct: number }
+> = {
+  month: { incomePaise: 8500000, incomeChangePct: 8.2, expensePaise: 4238000, expenseChangePct: 4.1 },
+  week: { incomePaise: 2000000, incomeChangePct: 5.0, expensePaise: 1140000, expenseChangePct: -2.4 },
+  today: { incomePaise: 0, incomeChangePct: 0, expensePaise: 45000, expenseChangePct: -12 },
+};
 
-  const handleOpenAddModal = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setAddAccountVisible(true);
-  };
+const HERO_RADIUS = 24;
+const STAGGER_MS = 70;
 
-  const handleOpenSettings = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push("/settings");
-  };
+const enter = (index: number) => FadeInDown.delay(index * STAGGER_MS).duration(380).easing(Easing.out(Easing.cubic));
 
-  // Sample data for Overview cards aligned with moodboard
-  const overviewData = {
-    month: {
-      incomePaise: 8500000, // ₹85,000
-      incomeChange: "+8.2%",
-      expensePaise: 4238000, // ₹42,380
-      expenseChange: "+4.1%",
-    },
-    week: {
-      incomePaise: 2000000, // ₹20,000
-      incomeChange: "+5.0%",
-      expensePaise: 1140000, // ₹11,400
-      expenseChange: "-2.4%",
-    },
-    today: {
-      incomePaise: 0,
-      incomeChange: "0%",
-      expensePaise: 45000, // ₹450
-      expenseChange: "-12%",
-    },
-  };
+function formatChange(pct: number): string {
+  if (pct === 0) return "0%";
+  return `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`;
+}
 
-  const currentOverview = overviewData[overviewPeriod];
+/* ---------------------------------- Hero ---------------------------------- */
+
+interface HeroCardProps {
+  isLoading: boolean;
+  spendablePaise: number;
+  totalPaise: number;
+}
+
+const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPaise }) => {
+  const { fonts, heroGradient } = useTheme();
+  const reduceMotion = useReducedMotion();
+  const [hidden, setHidden] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [trackWidth, setTrackWidth] = useState(0);
+  const progress = useSharedValue(0);
+
+  // Safe to spend today = spendable / days left in month, today included.
+  const daysLeft = getMonthBounds().daysRemaining + 1;
+  const safeTodayPaise = Math.floor(Math.max(0, spendablePaise) / daysLeft);
+  const share = totalPaise > 0 ? Math.min(1, Math.max(0, spendablePaise / totalPaise)) : 0;
+
+  React.useEffect(() => {
+    if (isLoading) return;
+    progress.set(
+      reduceMotion ? share : withTiming(share, { duration: 900, easing: Easing.out(Easing.cubic) })
+    );
+  }, [isLoading, share, reduceMotion, progress]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (progress.get() - 1) * trackWidth }],
+  }));
+
+  const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: insets.top + 8,
-            paddingBottom: Math.max(insets.bottom + 80, 100),
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* 1. Top Greeting Row (Moodboard Screen 2) */}
-        <View style={styles.topGreetingRow}>
-          <View style={styles.greetingLeft}>
-            {/* User Avatar Circle [S] */}
-            <View
-              style={[
-                styles.avatarCircle,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.avatarInitial, { color: colors.primary, fontFamily: fonts.bold }]}>
-                {userName.charAt(0)}
-              </Text>
-            </View>
+    <View style={styles.hero} onLayout={onLayout}>
+      {size.width > 0 ? (
+        <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Defs>
+            <LinearGradient id="heroFill" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={heroGradient.stops[0]} />
+              <Stop offset="0.55" stopColor={heroGradient.stops[1]} />
+              <Stop offset="1" stopColor={heroGradient.stops[2]} />
+            </LinearGradient>
+          </Defs>
+          <Rect width={size.width} height={size.height} rx={HERO_RADIUS} fill="url(#heroFill)" />
+          <Circle cx={size.width - 24} cy={20} r={92} fill={heroGradient.glow} />
+          <Circle cx={size.width - 8} cy={size.height + 12} r={56} fill={heroGradient.glow} />
+        </Svg>
+      ) : null}
 
-            {/* Greeting & Name */}
-            <View style={styles.greetingTextCol}>
-              <Text style={[styles.greetingSubtitle, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                {greeting}
-              </Text>
-              <Text style={[styles.greetingName, { color: colors.text, fontFamily: fonts.bold }]}>
-                {userName}
-              </Text>
-            </View>
-          </View>
+      <View style={styles.heroTopRow}>
+        <Text style={[styles.heroLabel, { color: heroGradient.textMuted, fontFamily: fonts.bold }]}>
+          Spendable money
+        </Text>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setHidden((h) => !h);
+          }}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? "Show balance" : "Hide balance"}
+        >
+          {hidden ? (
+            <EyeOff size={18} color={heroGradient.textMuted} />
+          ) : (
+            <Eye size={18} color={heroGradient.textMuted} />
+          )}
+        </Pressable>
+      </View>
 
-          {/* Notification / Settings Bell */}
-          <TouchableOpacity
-            style={[styles.bellBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            onPress={handleOpenSettings}
-            activeOpacity={0.7}
-            accessibilityLabel="Open settings and notifications"
-          >
-            <Bell size={18} color={colors.text} />
-            <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
-          </TouchableOpacity>
-        </View>
-
-        {/* 2. Total Balance Hero Card with Sparkline (Moodboard Screen 2) */}
-        <View
+      {isLoading ? (
+        <Skeleton width={190} height={44} borderRadius={12} style={styles.heroSkeleton} />
+      ) : hidden ? (
+        <Text style={[styles.heroAmount, { color: heroGradient.text, fontFamily: fonts.extrabold }]}>
+          ••••••
+        </Text>
+      ) : (
+        <AnimatedNumber
+          value={spendablePaise}
+          animateChanges={false}
           style={[
-            styles.heroCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              shadowColor: isDark ? "#000" : "rgba(0,0,0,0.06)",
-            },
+            styles.heroAmount,
+            { color: heroGradient.text, fontFamily: fonts.extrabold, fontVariant: ["tabular-nums"] },
+          ]}
+        />
+      )}
+
+      <View style={[styles.safeChip, { backgroundColor: heroGradient.chip }]}>
+        <Text style={[styles.safeLabel, { color: heroGradient.textMuted, fontFamily: fonts.medium }]}>
+          Safe to spend today
+        </Text>
+        <Text
+          style={[
+            styles.safeValue,
+            { color: heroGradient.text, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] },
           ]}
         >
-          <View style={styles.heroTopRow}>
-            <Text style={[styles.heroLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-              Total Balance
-            </Text>
-            <TouchableOpacity onPress={handleToggleBalance} hitSlop={10} activeOpacity={0.7}>
-              {isBalanceHidden ? (
-                <EyeOff size={18} color={colors.textSecondary} />
-              ) : (
-                <Eye size={18} color={colors.textSecondary} />
-              )}
-            </TouchableOpacity>
-          </View>
+          {isLoading || hidden ? "••••" : formatMoney(safeTodayPaise)}
+        </Text>
+      </View>
 
-          <View style={styles.heroMiddleRow}>
-            <View style={styles.heroBalanceCol}>
-              <Text style={[styles.heroAmount, { color: colors.text, fontFamily: fonts.bold }]}>
-                {isLoading ? "••••••" : isBalanceHidden ? "••••••" : formatMoney(totalSpendableBalance)}
-              </Text>
-
-              <View style={styles.trendRow}>
-                <TrendingUp size={14} color={colors.positive} />
-                <Text style={[styles.trendText, { color: colors.positive, fontFamily: fonts.semibold }]}>
-                  ▲ +12.4%
-                </Text>
-                <Text style={[styles.trendPeriod, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
-                  this month
-                </Text>
-              </View>
-            </View>
-
-            {/* Sparkline Wave Curve */}
-            <View style={styles.sparklineContainer}>
-              <Svg width="110" height="52" viewBox="0 0 110 52">
-                <Defs>
-                  <LinearGradient id="heroGrad" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0%" stopColor={colors.primary} stopOpacity="0.25" />
-                    <Stop offset="100%" stopColor={colors.primary} stopOpacity="0.0" />
-                  </LinearGradient>
-                </Defs>
-                <Path
-                  d="M 0 38 C 25 38, 35 46, 55 30 C 75 14, 85 24, 110 8 L 110 52 L 0 52 Z"
-                  fill="url(#heroGrad)"
-                />
-                <Path
-                  d="M 0 38 C 25 38, 35 46, 55 30 C 75 14, 85 24, 110 8"
-                  fill="none"
-                  stroke={colors.primary}
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-              </Svg>
-            </View>
-          </View>
-        </View>
-
-        {/* 3. 4-Action Quick Circles (Moodboard Screen 2) */}
-        <View style={styles.quickActionsRow}>
-          {/* Add Expense (Primary dark/emerald circle) */}
-          <TouchableOpacity
-            style={styles.actionItem}
-            onPress={() => router.push("/add")}
-            activeOpacity={0.8}
-          >
-            <View
-              style={[
-                styles.actionCircle,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Plus size={20} color={colors.text} strokeWidth={2.6} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>
-              Add Expense
-            </Text>
-          </TouchableOpacity>
-
-          {/* Add Income */}
-          <TouchableOpacity
-            style={styles.actionItem}
-            onPress={() => router.push("/add")}
-            activeOpacity={0.8}
-          >
-            <View
-              style={[
-                styles.actionCircle,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <ArrowUp size={19} color={colors.positive} strokeWidth={2.4} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>
-              Add Income
-            </Text>
-          </TouchableOpacity>
-
-          {/* Transfer */}
-          <TouchableOpacity
-            style={styles.actionItem}
-            onPress={() => router.push("/add")}
-            activeOpacity={0.8}
-          >
-            <View
-              style={[
-                styles.actionCircle,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <ArrowRightLeft size={18} color={colors.info} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>
-              Transfer
-            </Text>
-          </TouchableOpacity>
-
-          {/* More */}
-          <TouchableOpacity
-            style={styles.actionItem}
-            onPress={handleOpenAddModal}
-            activeOpacity={0.8}
-          >
-            <View
-              style={[
-                styles.actionCircle,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <MoreHorizontal size={19} color={colors.textSecondary} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>
-              More
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 4. Overview Section (Income vs Expenses Dual Cards) */}
-        <View style={styles.overviewSection}>
-          <View style={styles.overviewHeader}>
-            <Text style={[styles.overviewTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-              Overview
-            </Text>
-
-            {/* Time Filter Pill */}
-            <TouchableOpacity
-              style={[styles.filterPill, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setOverviewPeriod((prev) => (prev === "month" ? "week" : prev === "week" ? "today" : "month"));
-              }}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.filterPillText, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                {overviewPeriod === "month" ? "This month ▾" : overviewPeriod === "week" ? "This week ▾" : "Today ▾"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Dual Cards */}
-          <View style={styles.dualCardsRow}>
-            {/* Income Card */}
-            <View
-              style={[
-                styles.overviewCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.cardTypeLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                Income
-              </Text>
-              <Text style={[styles.cardAmount, { color: colors.text, fontFamily: fonts.bold }]}>
-                {formatMoney(currentOverview.incomePaise)}
-              </Text>
-              <View style={styles.cardChangeRow}>
-                <TrendingUp size={12} color={colors.positive} />
-                <Text style={[styles.cardChangeText, { color: colors.positive, fontFamily: fonts.semibold }]}>
-                  {currentOverview.incomeChange}
-                </Text>
-              </View>
-            </View>
-
-            {/* Expenses Card */}
-            <View
-              style={[
-                styles.overviewCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.cardTypeLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                Expenses
-              </Text>
-              <Text style={[styles.cardAmount, { color: colors.text, fontFamily: fonts.bold }]}>
-                {formatMoney(currentOverview.expensePaise)}
-              </Text>
-              <View style={styles.cardChangeRow}>
-                <TrendingDown size={12} color={colors.negative} />
-                <Text style={[styles.cardChangeText, { color: colors.negative, fontFamily: fonts.semibold }]}>
-                  {currentOverview.expenseChange}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* 5. Smart Spending Insight Banner (Moodboard Screen 2) */}
-        <TouchableOpacity
-          style={[styles.insightBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={() => router.push("/(tabs)/insights")}
-          activeOpacity={0.8}
+      <View>
+        <View
+          style={[styles.track, { backgroundColor: heroGradient.track }]}
+          onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
         >
-          <View style={[styles.insightIconBox, { backgroundColor: `${colors.primary}1F` }]}>
-            <BarChart3 size={18} color={colors.primary} />
-          </View>
-          <View style={styles.insightTextCol}>
-            <Text style={[styles.insightTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
-              {"You're 22% below your usual spending"}
-            </Text>
-            <Text style={[styles.insightSub, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
-              Keep it up!
-            </Text>
-          </View>
-          <ChevronRight size={16} color={colors.textSecondary} />
-        </TouchableOpacity>
+          <Animated.View style={[styles.fill, { backgroundColor: heroGradient.text }, fillStyle]} />
+        </View>
+        <Text style={[styles.trackCaption, { color: heroGradient.textMuted, fontFamily: fonts.medium }]}>
+          {isLoading || hidden
+            ? " "
+            : `${Math.round(share * 100)}% of your ${formatMoney(totalPaise)} total balance is spendable`}
+        </Text>
+      </View>
+    </View>
+  );
+};
 
-        {/* 6. Dynamic Multi-Bank Carousel */}
+/* ------------------------------ Quick actions ----------------------------- */
+
+interface QuickActionProps {
+  label: string;
+  Icon: LucideIcon;
+  onPress: () => void;
+}
+
+const QuickAction: React.FC<QuickActionProps> = ({ label, Icon, onPress }) => {
+  const { colors, fonts } = useTheme();
+  return (
+    <PressableScale haptic pressedScale={0.92} onPress={onPress} accessibilityLabel={label} style={styles.action}>
+      <View style={[styles.actionCircle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Icon size={21} color={colors.text} strokeWidth={2.2} />
+      </View>
+      <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>{label}</Text>
+    </PressableScale>
+  );
+};
+
+/* -------------------------------- Overview -------------------------------- */
+
+interface StatTileProps {
+  label: string;
+  Icon: LucideIcon;
+  iconColor: string;
+  amountPaise: number;
+  changePct: number;
+  /** Whether an increase is good news (income) or bad news (expenses). */
+  increaseIsGood: boolean;
+  vsLabel: string;
+}
+
+const StatTile: React.FC<StatTileProps> = ({
+  label,
+  Icon,
+  iconColor,
+  amountPaise,
+  changePct,
+  increaseIsGood,
+  vsLabel,
+}) => {
+  const { colors, fonts } = useTheme();
+  const isNeutral = changePct === 0;
+  const isGood = increaseIsGood ? changePct > 0 : changePct < 0;
+  const changeColor = isNeutral ? colors.textSecondary : isGood ? colors.positive : colors.negative;
+
+  return (
+    <View style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.tileLabelRow}>
+        <Icon size={14} color={iconColor} strokeWidth={2.4} />
+        <Text style={[styles.tileLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>{label}</Text>
+      </View>
+      <AnimatedNumber
+        value={amountPaise}
+        duration={500}
+        style={[styles.tileAmount, { color: colors.text, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] }]}
+      />
+      <Text style={[styles.tileChange, { color: changeColor, fontFamily: fonts.semibold }]}>
+        {formatChange(changePct)}{" "}
+        <Text style={{ color: colors.textSecondary, fontFamily: fonts.regular }}>{vsLabel}</Text>
+      </Text>
+    </View>
+  );
+};
+
+/* --------------------------------- Screen --------------------------------- */
+
+export default function HomeScreen() {
+  const { colors, fonts } = useTheme();
+  const { data: accounts = [], isLoading } = useAccounts();
+  const [addAccountVisible, setAddAccountVisible] = useState(false);
+  const [period, setPeriod] = useState<Period>("month");
+
+  const activeAccounts = accounts.filter((a) => !a.is_archived);
+  const spendablePaise = activeAccounts
+    .filter((a) => a.include_in_spendable)
+    .reduce((sum, a) => sum + (a.balance || 0), 0);
+  const totalPaise = activeAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
+
+  const userName = "Shivam";
+  const overview = SAMPLE_OVERVIEW[period];
+
+  const headerLeft = (
+    <>
+      <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated }]}>
+        <Text style={[styles.avatarInitial, { color: colors.text, fontFamily: fonts.bold }]}>
+          {userName.charAt(0)}
+        </Text>
+      </View>
+      <View>
+        <Text style={[styles.greeting, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+          {getGreeting()}
+        </Text>
+        <Text style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>{userName}</Text>
+      </View>
+    </>
+  );
+
+  const headerRight = (
+    <PressableScale
+      haptic
+      onPress={() => router.push("/settings")}
+      accessibilityLabel="Open settings"
+      style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      <Settings size={18} color={colors.text} />
+    </PressableScale>
+  );
+
+  return (
+    <Screen headerLeft={headerLeft} headerRight={headerRight} contentStyle={styles.content}>
+      <Animated.View entering={enter(0)}>
+        <HeroCard isLoading={isLoading} spendablePaise={spendablePaise} totalPaise={totalPaise} />
+      </Animated.View>
+
+      <Animated.View entering={enter(1)} style={styles.actionsRow}>
+        <QuickAction label="Expense" Icon={Plus} onPress={() => router.push({ pathname: "/add", params: { type: "expense" } })} />
+        <QuickAction label="Income" Icon={ArrowDownLeft} onPress={() => router.push({ pathname: "/add", params: { type: "income" } })} />
+        <QuickAction label="Transfer" Icon={ArrowLeftRight} onPress={() => router.push({ pathname: "/add", params: { type: "transfer" } })} />
+        <QuickAction label="Add bank" Icon={Landmark} onPress={() => setAddAccountVisible(true)} />
+      </Animated.View>
+
+      <Animated.View entering={enter(2)} style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>Overview</Text>
+        </View>
+        <SegmentedControl options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
+        <View style={styles.tilesRow}>
+          <StatTile
+            label="Income"
+            Icon={ArrowDownLeft}
+            iconColor={colors.positive}
+            amountPaise={overview.incomePaise}
+            changePct={overview.incomeChangePct}
+            increaseIsGood
+            vsLabel={VS_LABEL[period]}
+          />
+          <StatTile
+            label="Expenses"
+            Icon={ArrowUpRight}
+            iconColor={colors.negative}
+            amountPaise={overview.expensePaise}
+            changePct={overview.expenseChangePct}
+            increaseIsGood={false}
+            vsLabel={VS_LABEL[period]}
+          />
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={enter(3)}>
         <AccountsCarousel
           accounts={accounts}
-          onAddAccount={handleOpenAddModal}
+          isLoading={isLoading}
+          onAddAccount={() => setAddAccountVisible(true)}
         />
-      </ScrollView>
+      </Animated.View>
 
-      {/* Add Bank Modal */}
-      <AddAccountModal
-        visible={addAccountVisible}
-        onClose={() => setAddAccountVisible(false)}
-      />
-    </View>
+      <AddAccountModal visible={addAccountVisible} onClose={() => setAddAccountVisible(false)} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  content: {
+    gap: 24,
   },
-  scrollContent: {
-    paddingHorizontal: 20,
-    gap: 20,
-  },
-  topGreetingRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 4,
-  },
-  greetingLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarInitial: {
-    fontSize: 18,
+    fontSize: 15,
   },
-  greetingTextCol: {
-    gap: 1,
-  },
-  greetingSubtitle: {
+  greeting: {
     fontSize: 12,
-    lineHeight: 15,
+    lineHeight: 16,
   },
-  greetingName: {
-    fontSize: 18,
+  name: {
+    fontSize: 16,
     lineHeight: 22,
-    letterSpacing: -0.3,
   },
-  bellBtn: {
+  iconButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
   },
-  unreadDot: {
-    position: "absolute",
-    top: 9,
-    right: 10,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  heroCard: {
-    padding: 20,
-    borderRadius: 20,
-    borderWidth: 1,
+
+  hero: {
+    borderRadius: HERO_RADIUS,
+    padding: 22,
     gap: 14,
-    elevation: 3,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
+    overflow: "hidden",
   },
   heroTopRow: {
     flexDirection: "row",
@@ -479,136 +395,107 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   heroLabel: {
-    fontSize: 13,
-  },
-  heroMiddleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-  },
-  heroBalanceCol: {
-    gap: 6,
+    fontSize: 14,
   },
   heroAmount: {
-    fontSize: 34,
-    letterSpacing: -0.5,
-    lineHeight: 40,
-    fontVariant: ["tabular-nums"],
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: -1,
+    padding: 0,
   },
-  trendRow: {
+  heroSkeleton: {
+    marginVertical: 2,
+  },
+  safeChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-  },
-  trendText: {
-    fontSize: 12,
-  },
-  trendPeriod: {
-    fontSize: 12,
-  },
-  sparklineContainer: {
-    width: 110,
-    height: 52,
-    justifyContent: "flex-end",
-  },
-  quickActionsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    paddingHorizontal: 4,
-  },
-  actionItem: {
-    alignItems: "center",
+    alignSelf: "flex-start",
     gap: 8,
-    width: 72,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  actionCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 2,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  actionLabel: {
-    fontSize: 11.5,
-    textAlign: "center",
-  },
-  overviewSection: {
-    gap: 12,
-  },
-  overviewHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  overviewTitle: {
-    fontSize: 17,
-  },
-  filterPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  filterPillText: {
+  safeLabel: {
     fontSize: 12,
   },
-  dualCardsRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  overviewCard: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 6,
-  },
-  cardTypeLabel: {
-    fontSize: 12,
-  },
-  cardAmount: {
-    fontSize: 20,
-    letterSpacing: -0.3,
-    fontVariant: ["tabular-nums"],
-  },
-  cardChangeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    marginTop: 2,
-  },
-  cardChangeText: {
-    fontSize: 11,
-  },
-  insightBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12,
-  },
-  insightIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  insightTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  insightTitle: {
+  safeValue: {
     fontSize: 13,
   },
-  insightSub: {
-    fontSize: 11.5,
+  track: {
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  fill: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 3,
+  },
+  trackCaption: {
+    fontSize: 11,
+    marginTop: 8,
+  },
+
+  actionsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  action: {
+    alignItems: "center",
+    gap: 8,
+    minWidth: 64,
+  },
+  actionCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionLabel: {
+    fontSize: 12,
+  },
+
+  section: {
+    gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sectionTitle: {
+    fontSize: 16,
+  },
+  tilesRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  tile: {
+    flex: 1,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+    gap: 6,
+  },
+  tileLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  tileLabel: {
+    fontSize: 12,
+  },
+  tileAmount: {
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: -0.3,
+  },
+  tileChange: {
+    fontSize: 11,
   },
 });

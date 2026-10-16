@@ -17,7 +17,7 @@ import {
 } from "lucide-react-native";
 
 export default function SettingsScreen() {
-  const { colors, fonts, themeMode, setThemeMode } = useTheme() as any;
+  const { colors, fonts, themeMode, setThemeMode } = useTheme();
   const { data: accounts = [] } = useAccounts();
 
   const handleSelectTheme = (mode: "dark" | "light" | "system") => {
@@ -28,14 +28,14 @@ export default function SettingsScreen() {
   const themeOptions = [
     {
       id: "dark",
-      title: "Dark Forest",
-      description: "Deep forest green (#0F2D23) & muted emerald",
+      title: "Midnight",
+      description: "Near-black canvas with a rich emerald accent",
       icon: Moon,
     },
     {
       id: "light",
-      title: "Warm Ivory",
-      description: "Editorial warm canvas (#FAF9F6) & dark ink",
+      title: "Soft Light",
+      description: "Clean off-white canvas with dark ink",
       icon: Sun,
     },
     {
@@ -51,10 +51,10 @@ export default function SettingsScreen() {
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View>
-          <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts?.bold || "System" }]}>
+          <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts.bold }]}>
             Settings
           </Text>
-          <Text style={[styles.headerSubtitle, { color: colors.textSecondary, fontFamily: fonts?.medium || "System" }]}>
+          <Text style={[styles.headerSubtitle, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
             Preferences & Appearance
           </Text>
         </View>
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Section: Appearance */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts?.semibold || "System" }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
             APPEARANCE & THEME
           </Text>
 
@@ -92,14 +92,14 @@ export default function SettingsScreen() {
                   activeOpacity={0.7}
                 >
                   <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
-                    <Icon size={18} color={isSelected ? colors.primary : colors.textSecondary} />
+                    <Icon size={18} color={isSelected ? colors.text : colors.textSecondary} />
                   </View>
 
                   <View style={styles.themeInfo}>
-                    <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts?.semibold || "System" }]}>
+                    <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
                       {opt.title}
                     </Text>
-                    <Text style={[styles.themeDesc, { color: colors.textSecondary, fontFamily: fonts?.regular || "System" }]}>
+                    <Text style={[styles.themeDesc, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
                       {opt.description}
                     </Text>
                   </View>
@@ -117,17 +117,17 @@ export default function SettingsScreen() {
 
         {/* Section: Accounts Summary */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts?.semibold || "System" }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
             CONNECTED ACCOUNTS
           </Text>
 
           <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.simpleRow}>
               <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
-                <Landmark size={18} color={colors.primary} />
+                <Landmark size={18} color={colors.textSecondary} />
               </View>
               <View style={styles.themeInfo}>
-                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts?.semibold || "System" }]}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
                   {accounts.length} Active Accounts
                 </Text>
                 <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
@@ -140,17 +140,17 @@ export default function SettingsScreen() {
 
         {/* Section: Security */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts?.semibold || "System" }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
             SECURITY & PRIVACY
           </Text>
 
           <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.simpleRow}>
               <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
-                <Shield size={18} color={colors.primary} />
+                <Shield size={18} color={colors.textSecondary} />
               </View>
               <View style={styles.themeInfo}>
-                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts?.semibold || "System" }]}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
                   Local Device Privacy
                 </Text>
                 <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
@@ -163,7 +163,7 @@ export default function SettingsScreen() {
 
         {/* Section: About */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts?.semibold || "System" }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
             ABOUT ZENNY
           </Text>
 
@@ -173,11 +173,11 @@ export default function SettingsScreen() {
                 <Info size={18} color={colors.textSecondary} />
               </View>
               <View style={styles.themeInfo}>
-                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts?.semibold || "System" }]}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
                   Zenny Finance
                 </Text>
                 <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
-                  Version 1.0.0 • Editorial Fintech Edition
+                  Version 1.0.0
                 </Text>
               </View>
             </View>

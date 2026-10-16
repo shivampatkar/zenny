@@ -8,7 +8,7 @@ import {
   TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useTheme, fonts } from "@/theme";
 import { useAccounts } from "@/features/accounts/hooks";
@@ -29,11 +29,17 @@ import {
 export default function QuickAddScreen() {
   const { colors } = useTheme();
   const { data: accounts = [] } = useAccounts();
+  const params = useLocalSearchParams<{ type?: string }>();
+  const initialType: CategoryType | "transfer" =
+    params.type === "income" || params.type === "transfer" ? params.type : "expense";
 
   // Transaction Form State
-  const [txType, setTxType] = useState<CategoryType | "transfer">("expense");
+  const [txType, setTxType] = useState<CategoryType | "transfer">(initialType);
   const [rawAmount, setRawAmount] = useState<string>("0");
-  const [selectedCategory, setSelectedCategory] = useState<Category>(DEFAULT_CATEGORIES[0]);
+  const [selectedCategory, setSelectedCategory] = useState<Category>(
+    DEFAULT_CATEGORIES.find((c) => c.type === (initialType === "transfer" ? "expense" : initialType)) ??
+      DEFAULT_CATEGORIES[0]
+  );
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | undefined>();
   const [selectedAccountId, setSelectedAccountId] = useState<string>(accounts[0]?.id || "cash");
   const [note, setNote] = useState<string>("");

@@ -1,30 +1,34 @@
 import { TextStyle } from "react-native";
 
+/**
+ * Plus Jakarta Sans, loaded in `src/app/_layout.tsx`.
+ * Always use these per-weight family names; never combine `fontWeight` with them.
+ */
 export const fonts = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semibold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
-  extrabold: "Inter_800ExtraBold",
+  regular: "PlusJakartaSans_400Regular",
+  medium: "PlusJakartaSans_500Medium",
+  semibold: "PlusJakartaSans_600SemiBold",
+  bold: "PlusJakartaSans_700Bold",
+  extrabold: "PlusJakartaSans_800ExtraBold",
 } as const;
 
 export const typography = {
   hero: {
     fontFamily: fonts.extrabold,
     fontSize: 40,
-    lineHeight: 46,
+    lineHeight: 48,
     letterSpacing: -1,
   } as TextStyle,
   display: {
     fontFamily: fonts.bold,
     fontSize: 30,
-    lineHeight: 36,
+    lineHeight: 38,
     letterSpacing: -0.5,
   } as TextStyle,
   title: {
     fontFamily: fonts.bold,
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 30,
     letterSpacing: -0.3,
   } as TextStyle,
   cardTitle: {
@@ -53,7 +57,7 @@ export const typography = {
     lineHeight: 16,
   } as TextStyle,
   micro: {
-    fontFamily: fonts.semibold,
+    fontFamily: fonts.bold,
     fontSize: 11,
     lineHeight: 14,
     letterSpacing: 0.2,

@@ -1,145 +1,140 @@
 import React from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
-import * as Haptics from "expo-haptics";
+import { View, Text, ScrollView, StyleSheet } from "react-native";
+import Animated, { FadeInRight } from "react-native-reanimated";
 import { useTheme } from "@/theme";
+import { PressableScale } from "@/components/PressableScale";
+import { Skeleton } from "@/components/Skeleton";
 import { Account } from "../types";
 import { formatMoney } from "@/lib/money";
-import { Landmark, Wallet, Plus, CreditCard } from "lucide-react-native";
+import { Landmark, Wallet, Plus, PiggyBank, type LucideIcon } from "lucide-react-native";
 
 export interface AccountsCarouselProps {
   accounts: Account[];
+  isLoading?: boolean;
   onAddAccount: () => void;
   onSelectAccount?: (account: Account) => void;
 }
 
+const ACCOUNT_ICONS: Record<Account["type"], LucideIcon> = {
+  bank: Landmark,
+  cash: Wallet,
+  savings: PiggyBank,
+};
+
 export const AccountsCarousel: React.FC<AccountsCarouselProps> = ({
   accounts,
+  isLoading = false,
   onAddAccount,
   onSelectAccount,
 }) => {
-  const { colors, fonts } = useTheme() as any;
+  const { colors, fonts } = useTheme();
 
   const totalBalance = accounts.reduce((sum, acc) => sum + (acc.balance || 0), 0);
 
   return (
     <View style={styles.container}>
-      {/* Section Header */}
       <View style={styles.sectionHeader}>
         <View>
-          <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts?.bold || "System" }]}>
-            Accounts & Banks
+          <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+            Accounts & banks
           </Text>
-          <Text style={[styles.totalLabel, { color: colors.textSecondary, fontFamily: fonts?.medium || "System" }]}>
-            Total: {formatMoney(totalBalance)}
-          </Text>
+          {isLoading ? (
+            <Skeleton width={96} height={12} borderRadius={6} style={styles.totalSkeleton} />
+          ) : (
+            <Text
+              style={[
+                styles.totalLabel,
+                { color: colors.textSecondary, fontFamily: fonts.medium, fontVariant: ["tabular-nums"] },
+              ]}
+            >
+              Total: {formatMoney(totalBalance)}
+            </Text>
+          )}
         </View>
 
-        <TouchableOpacity
-          style={[styles.addPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onAddAccount();
-          }}
-          activeOpacity={0.7}
+        <PressableScale
+          haptic
+          onPress={onAddAccount}
+          accessibilityLabel="Add bank account"
+          style={[styles.addPill, { backgroundColor: colors.surfaceElevated }]}
         >
-          <Plus size={14} color={colors.primary} />
-          <Text style={[styles.addPillText, { color: colors.primary, fontFamily: fonts?.bold || "System" }]}>
-            Add Bank
-          </Text>
-        </TouchableOpacity>
+          <Plus size={14} color={colors.text} />
+          <Text style={[styles.addPillText, { color: colors.text, fontFamily: fonts.bold }]}>Add bank</Text>
+        </PressableScale>
       </View>
 
-      {/* Cards Scroll */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        // Let cards bleed to the screen edge instead of stopping at the 20px page padding.
+        style={styles.scroll}
       >
-        {accounts.map((account) => {
-          const isBank = account.type === "bank";
-          const isCash = account.type === "cash";
+        {isLoading
+          ? [0, 1, 2].map((i) => (
+              <Skeleton key={i} width={148} height={112} borderRadius={20} />
+            ))
+          : accounts.map((account, index) => {
+              const Icon = ACCOUNT_ICONS[account.type] ?? Landmark;
+              return (
+                <Animated.View key={account.id} entering={FadeInRight.delay(index * 70).duration(320)}>
+                  <PressableScale
+                    haptic
+                    onPress={() => onSelectAccount?.(account)}
+                    accessibilityLabel={`${account.name}, balance ${formatMoney(account.balance || 0)}`}
+                    style={[styles.accountCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  >
+                    <View style={styles.cardTop}>
+                      <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
+                        <Icon size={17} color={colors.text} />
+                      </View>
+                      {account.last4 ? (
+                        <View style={[styles.last4Badge, { backgroundColor: colors.surfaceElevated }]}>
+                          <Text style={[styles.last4Text, { color: colors.textSecondary, fontFamily: fonts.bold }]}>
+                            •• {account.last4}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.accountName, { color: colors.textSecondary, fontFamily: fonts.medium }]}
+                      >
+                        {account.name}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.balanceText,
+                          { color: colors.text, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] },
+                        ]}
+                      >
+                        {formatMoney(account.balance || 0)}
+                      </Text>
+                    </View>
+                  </PressableScale>
+                </Animated.View>
+              );
+            })}
 
-          return (
-            <TouchableOpacity
-              key={account.id}
-              style={[
-                styles.accountCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-              onPress={() => onSelectAccount?.(account)}
-              activeOpacity={0.8}
+        {!isLoading ? (
+          <Animated.View entering={FadeInRight.delay(accounts.length * 70).duration(320)}>
+            <PressableScale
+              haptic
+              onPress={onAddAccount}
+              accessibilityLabel="Add a bank account"
+              style={[styles.addCardButton, { borderColor: colors.border }]}
             >
-              <View style={styles.cardTop}>
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: colors.surfaceElevated,
-                    },
-                  ]}
-                >
-                  {isBank && <Landmark size={18} color={colors.info} />}
-                  {isCash && <Wallet size={18} color={colors.primary} />}
-                  {account.type === "savings" && <CreditCard size={18} color="#C084FC" />}
-                </View>
-
-                {account.last4 && (
-                  <View style={[styles.last4Badge, { backgroundColor: colors.surfaceElevated }]}>
-                    <Text style={[styles.last4Text, { color: colors.textSecondary }]}>
-                      •• {account.last4}
-                    </Text>
-                  </View>
-                )}
+              <View style={[styles.addIconCircle, { backgroundColor: colors.surfaceElevated }]}>
+                <Plus size={20} color={colors.text} />
               </View>
-
-              <View style={styles.cardBottom}>
-                <Text
-                  style={[styles.accountName, { color: colors.textSecondary, fontFamily: fonts?.medium || "System" }]}
-                  numberOfLines={1}
-                >
-                  {account.name}
-                </Text>
-                <Text
-                  style={[
-                    styles.balanceText,
-                    { color: colors.text, fontFamily: fonts?.bold || "System" },
-                  ]}
-                >
-                  {formatMoney(account.balance)}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* Add Account Card Button */}
-        <TouchableOpacity
-          style={[
-            styles.addCardButton,
-            {
-              backgroundColor: colors.surfaceElevated,
-              borderColor: colors.border,
-            },
-          ]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onAddAccount();
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.addIconCircle, { backgroundColor: colors.surface }]}>
-            <Plus size={22} color={colors.primary} />
-          </View>
-          <Text style={[styles.addCardText, { color: colors.text, fontFamily: fonts?.bold || "System" }]}>
-            Add Bank
-          </Text>
-          <Text style={[styles.addCardSub, { color: colors.textSecondary }]}>
-            HDFC, SBI, ICICI, etc.
-          </Text>
-        </TouchableOpacity>
+              <Text style={[styles.addCardText, { color: colors.text, fontFamily: fonts.bold }]}>Add bank</Text>
+              <Text style={[styles.addCardSub, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
+                HDFC, SBI, ICICI, etc.
+              </Text>
+            </PressableScale>
+          </Animated.View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -147,13 +142,12 @@ export const AccountsCarousel: React.FC<AccountsCarouselProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 4,
+    gap: 12,
   },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
   },
   sectionTitle: {
     fontSize: 16,
@@ -162,29 +156,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
+  totalSkeleton: {
+    marginTop: 6,
+  },
   addPill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: 16,
     gap: 4,
   },
   addPillText: {
     fontSize: 12,
   },
+  scroll: {
+    marginHorizontal: -20,
+  },
   scrollContent: {
-    paddingRight: 20,
+    paddingHorizontal: 20,
     gap: 12,
   },
   accountCard: {
     width: 148,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    justifyContent: "space-between",
     minHeight: 112,
+    padding: 14,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: "space-between",
   },
   cardTop: {
     flexDirection: "row",
@@ -199,33 +198,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   last4Badge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   last4Text: {
     fontSize: 10,
-    fontWeight: "600",
-  },
-  cardBottom: {
-    marginTop: 14,
   },
   accountName: {
     fontSize: 12,
     marginBottom: 2,
   },
   balanceText: {
-    fontSize: 16,
+    fontSize: 17,
   },
   addCardButton: {
     width: 130,
+    minHeight: 112,
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 112,
     gap: 4,
   },
   addIconCircle: {
