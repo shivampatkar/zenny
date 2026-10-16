@@ -1,10 +1,11 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme";
 import { useAccounts } from "@/features/accounts/hooks";
+import { useAppLock } from "@/features/security/useAppLock";
 import {
   X,
   Moon,
@@ -13,12 +14,14 @@ import {
   Check,
   Landmark,
   Shield,
+  Fingerprint,
   Info,
 } from "lucide-react-native";
 
 export default function SettingsScreen() {
   const { colors, fonts, themeMode, setThemeMode } = useTheme();
   const { data: accounts = [] } = useAccounts();
+  const { isLockEnabled, setLockEnabled } = useAppLock();
 
   const handleSelectTheme = (mode: "dark" | "light" | "system") => {
     Haptics.selectionAsync();
@@ -145,7 +148,7 @@ export default function SettingsScreen() {
           </Text>
 
           <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.simpleRow}>
+            <View style={[styles.simpleRow, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
               <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
                 <Shield size={18} color={colors.textSecondary} />
               </View>
@@ -157,6 +160,29 @@ export default function SettingsScreen() {
                   Bank messages & notifications are kept strictly on this device
                 </Text>
               </View>
+            </View>
+
+            <View style={styles.simpleRow}>
+              <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
+                <Fingerprint size={18} color={isLockEnabled ? colors.primary : colors.textSecondary} />
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Biometric App Lock
+                </Text>
+                <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
+                  Require fingerprint or face unlock when opening Zenny
+                </Text>
+              </View>
+              <Switch
+                value={isLockEnabled}
+                onValueChange={(val) => {
+                  Haptics.selectionAsync();
+                  setLockEnabled(val);
+                }}
+                trackColor={{ false: colors.surfaceElevated, true: colors.primary }}
+                thumbColor={colors.onPrimary}
+              />
             </View>
           </View>
         </View>

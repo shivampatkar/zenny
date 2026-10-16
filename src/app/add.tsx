@@ -17,6 +17,8 @@ import { Category, CategoryType } from "@/features/categories/types";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 import { CategoryPickerSheet } from "@/features/categories/components/CategoryPickerSheet";
 import { toPaise, formatMoney } from "@/lib/money";
+import { useCreateTransaction, useDeleteTransaction } from "@/features/transactions/hooks";
+import { showToast } from "@/components/Toast";
 import {
   X,
   Delete,
@@ -43,6 +45,9 @@ export default function QuickAddScreen() {
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | undefined>();
   const [selectedAccountId, setSelectedAccountId] = useState<string>(accounts[0]?.id || "cash");
   const [note, setNote] = useState<string>("");
+
+  const createTxMutation = useCreateTransaction();
+  const deleteTxMutation = useDeleteTransaction();
 
   // Category sheet state
   const [categorySheetVisible, setCategorySheetVisible] = useState(false);
@@ -94,16 +99,47 @@ export default function QuickAddScreen() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const num = parseFloat(rawAmount);
     if (isNaN(num) || num <= 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
 
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // Optimistic record saved
-    router.back();
+    const amountPaise = toPaise(rawAmount);
+    const isTransfer = txType === "transfer";
+    const otherAccount = accounts.find((a) => a.id !== selectedAccountId);
+    const toAccountId = isTransfer ? (otherAccount?.id || null) : null;
+
+    try {
+      const itemLabel = note.trim() || selectedCategory.name;
+      const tx = await createTxMutation.mutateAsync({
+        account_id: selectedAccountId,
+        to_account_id: toAccountId,
+        type: txType,
+        amount: amountPaise,
+        category_id: isTransfer ? null : selectedCategory.id,
+        merchant: itemLabel,
+        note: note.trim() || (selectedSubcategory ? selectedSubcategory : undefined),
+      });
+
+      const displayAmount = formatMoney(amountPaise);
+      const msg =
+        txType === "expense"
+          ? `Added ${displayAmount} for ${itemLabel}`
+          : txType === "income"
+          ? `Recorded ${displayAmount} Income`
+          : `Transferred ${displayAmount}`;
+
+      showToast(msg, () => {
+        deleteTxMutation.mutate(tx.id);
+      });
+
+      router.back();
+    } catch (error) {
+      console.error("Failed to save transaction", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
   };
 
   const amountPaise = toPaise(rawAmount);

@@ -15,6 +15,8 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { ThemeProvider, useTheme } from "@/theme";
+import { Toast } from "@/components/Toast";
+import { LockOverlay } from "@/features/security/LockOverlay";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -48,7 +50,11 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="settings" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="transaction/[id]" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="balance-correction" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
+      <Toast />
+      <LockOverlay />
     </>
   );
 }

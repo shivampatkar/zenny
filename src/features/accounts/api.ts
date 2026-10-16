@@ -153,3 +153,26 @@ export const createAccount = async (input: CreateAccountInput): Promise<Account>
   await saveLocalAccounts(updated);
   return newAccount;
 };
+
+export const adjustAccountBalance = async (accountId: string, deltaPaise: number): Promise<void> => {
+  const accounts = await getLocalAccounts();
+  const updated = accounts.map((acc) => {
+    if (acc.id === accountId) {
+      return { ...acc, balance: (acc.balance ?? acc.opening_balance) + deltaPaise };
+    }
+    return acc;
+  });
+  await saveLocalAccounts(updated);
+};
+
+export const setAccountBalance = async (accountId: string, newBalancePaise: number): Promise<void> => {
+  const accounts = await getLocalAccounts();
+  const updated = accounts.map((acc) => {
+    if (acc.id === accountId) {
+      return { ...acc, balance: newBalancePaise };
+    }
+    return acc;
+  });
+  await saveLocalAccounts(updated);
+};
+

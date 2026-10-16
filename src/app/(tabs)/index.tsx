@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useAccounts } from "@/features/accounts/hooks";
 import { AccountsCarousel } from "@/features/accounts/components/AccountsCarousel";
 import { AddAccountModal } from "@/features/accounts/components/AddAccountModal";
+import { RecentTransactionsSection } from "@/features/transactions/components/RecentTransactionsSection";
 import { formatMoney } from "@/lib/money";
 import { getGreeting, getMonthBounds } from "@/lib/dates";
 import {
@@ -344,7 +345,12 @@ export default function HomeScreen() {
           accounts={accounts}
           isLoading={isLoading}
           onAddAccount={() => setAddAccountVisible(true)}
+          onSelectAccount={() => router.push("/balance-correction")}
         />
+      </Animated.View>
+
+      <Animated.View entering={enter(4)}>
+        <RecentTransactionsSection />
       </Animated.View>
 
       <AddAccountModal visible={addAccountVisible} onClose={() => setAddAccountVisible(false)} />
