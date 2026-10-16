@@ -2,6 +2,8 @@ import {
   computeFriendSummaries,
   computeUdhaarOverview,
   generateWhatsAppReminderUrl,
+  buildUpiPaymentUrl,
+  generateWhatsAppReminderMessage,
 } from "./utils";
 import { UdhaarEntry } from "./types";
 
@@ -95,5 +97,30 @@ describe("Udhaar Engine & Utilities", () => {
     expect(url).toContain("https://wa.me/919876543210");
     expect(url).toContain(encodeURIComponent("₹600"));
     expect(url).toContain(encodeURIComponent("Lunch split"));
+  });
+
+  it("builds NPCI-compliant UPI deep links with exact amount and note", () => {
+    const upiUrl = buildUpiPaymentUrl({
+      upiId: "shivam@kotak",
+      payeeName: "Shivam Patkar",
+      amountPaise: 50000, // ₹500
+      note: "Dinner split",
+    });
+
+    expect(upiUrl).toBe(
+      "upi://pay?pa=shivam%40kotak&pn=Shivam%20Patkar&am=500.00&cu=INR&tn=Dinner%20split"
+    );
+  });
+
+  it("embeds clickable UPI payment link in WhatsApp reminder message", () => {
+    const msg = generateWhatsAppReminderMessage("Rahul", 50000, "Dinner split", {
+      upiId: "shivam@kotak",
+      payeeName: "Shivam Patkar",
+    });
+
+    expect(msg).toContain("₹500");
+    expect(msg).toContain("Dinner split");
+    expect(msg).toContain("upi://pay?pa=shivam%40kotak");
+    expect(msg).toContain("UPI ID: shivam@kotak");
   });
 });

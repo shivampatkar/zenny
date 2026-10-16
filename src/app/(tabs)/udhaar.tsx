@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -18,6 +18,7 @@ import {
   HandCoins,
   MessageCircle,
   Plus,
+  QrCode,
 } from "lucide-react-native";
 import { useTheme } from "@/theme";
 import { Screen } from "@/components/Screen";
@@ -26,6 +27,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { useSettleFriendUdhaar, useUdhaarOverview } from "@/features/udhaar/hooks";
 import { FriendSummary } from "@/features/udhaar/types";
 import { generateWhatsAppReminderUrl } from "@/features/udhaar/utils";
+import { useUpiSettings } from "@/features/profile/useUpiSettings";
+import { UpiQrModal } from "@/features/udhaar/components/UpiQrModal";
 import { formatMoney } from "@/lib/money";
 
 export default function UdhaarScreen() {
@@ -33,6 +36,8 @@ export default function UdhaarScreen() {
   const insets = useSafeAreaInsets();
   const { overview, isLoading } = useUdhaarOverview();
   const settleMutation = useSettleFriendUdhaar();
+  const { upiId, payeeName } = useUpiSettings();
+  const [selectedFriendForQr, setSelectedFriendForQr] = useState<FriendSummary | null>(null);
 
   const handleRemind = async (friend: FriendSummary) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -41,7 +46,8 @@ export default function UdhaarScreen() {
       friend.friend_name,
       friend.friend_phone,
       friend.net_balance,
-      lastNote
+      lastNote,
+      { upiId, payeeName }
     );
 
     const supported = await Linking.canOpenURL(url);
@@ -154,19 +160,35 @@ export default function UdhaarScreen() {
         {!isSettled ? (
           <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
             {isOwed ? (
-              <PressableScale
-                haptic
-                onPress={() => handleRemind(item)}
-                style={[
-                  styles.actionButton,
-                  { backgroundColor: "rgba(34, 197, 139, 0.1)", borderColor: "rgba(34, 197, 139, 0.2)" },
-                ]}
-              >
-                <MessageCircle size={15} color={colors.positive} />
-                <Text style={[styles.actionButtonText, { color: colors.positive, fontFamily: fonts.bold }]}>
-                  WhatsApp Remind
-                </Text>
-              </PressableScale>
+              <>
+                <PressableScale
+                  haptic
+                  onPress={() => handleRemind(item)}
+                  style={[
+                    styles.actionButton,
+                    { backgroundColor: "rgba(34, 197, 139, 0.1)", borderColor: "rgba(34, 197, 139, 0.2)" },
+                  ]}
+                >
+                  <MessageCircle size={15} color={colors.positive} />
+                  <Text style={[styles.actionButtonText, { color: colors.positive, fontFamily: fonts.bold }]}>
+                    WhatsApp
+                  </Text>
+                </PressableScale>
+
+                <PressableScale
+                  haptic
+                  onPress={() => setSelectedFriendForQr(item)}
+                  style={[
+                    styles.actionButton,
+                    { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                  ]}
+                >
+                  <QrCode size={15} color={colors.text} />
+                  <Text style={[styles.actionButtonText, { color: colors.text, fontFamily: fonts.bold }]}>
+                    Show QR
+                  </Text>
+                </PressableScale>
+              </>
             ) : null}
 
             <PressableScale
@@ -315,6 +337,19 @@ export default function UdhaarScreen() {
           )}
         </>
       )}
+
+      {selectedFriendForQr ? (
+        <UpiQrModal
+          visible={!!selectedFriendForQr}
+          onClose={() => setSelectedFriendForQr(null)}
+          friendName={selectedFriendForQr.friend_name}
+          friendPhone={selectedFriendForQr.friend_phone}
+          amountPaise={selectedFriendForQr.net_balance}
+          note={selectedFriendForQr.entries.find((e) => e.status === "open")?.note}
+          upiId={upiId}
+          payeeName={payeeName}
+        />
+      ) : null}
     </Screen>
   );
 }

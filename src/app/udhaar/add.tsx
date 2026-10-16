@@ -5,20 +5,24 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
+import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { X } from "lucide-react-native";
+import { MessageCircle, X } from "lucide-react-native";
 import { useTheme } from "@/theme";
 import { PressableScale } from "@/components/PressableScale";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useCreateUdhaarEntry } from "@/features/udhaar/hooks";
 import { UdhaarDirection } from "@/features/udhaar/types";
 import { toPaise } from "@/lib/money";
+import { useUpiSettings } from "@/features/profile/useUpiSettings";
+import { generateWhatsAppReminderUrl } from "@/features/udhaar/utils";
 
 const DIRECTION_OPTIONS: { id: UdhaarDirection; label: string }[] = [
   { id: "gave", label: "You Gave (Lent)" },
@@ -29,12 +33,14 @@ export default function AddUdhaarScreen() {
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
   const createMutation = useCreateUdhaarEntry();
+  const { upiId, payeeName, autoPromptWhatsApp } = useUpiSettings();
 
   const [direction, setDirection] = useState<UdhaarDirection>("gave");
   const [friendName, setFriendName] = useState("");
   const [phone, setPhone] = useState("");
   const [rupees, setRupees] = useState("");
   const [note, setNote] = useState("");
+  const [sendWhatsAppReminder, setSendWhatsAppReminder] = useState(autoPromptWhatsApp);
 
   const handleSave = async () => {
     if (!friendName.trim()) {
@@ -57,6 +63,21 @@ export default function AddUdhaarScreen() {
       amount: amountPaise,
       note: note.trim() ? note.trim() : null,
     });
+
+    // Auto-launch WhatsApp if lent and toggle is enabled
+    if (direction === "gave" && sendWhatsAppReminder) {
+      const waUrl = generateWhatsAppReminderUrl(
+        friendName.trim(),
+        phone.trim() ? phone.trim() : null,
+        amountPaise,
+        note.trim() ? note.trim() : null,
+        { upiId, payeeName }
+      );
+      const supported = await Linking.canOpenURL(waUrl);
+      if (supported) {
+        await Linking.openURL(waUrl);
+      }
+    }
 
     router.back();
   };
@@ -188,6 +209,39 @@ export default function AddUdhaarScreen() {
           />
         </View>
 
+        {/* WhatsApp Reminder Toggle (for lent money) */}
+        {direction === "gave" ? (
+          <View
+            style={[
+              styles.toggleCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.toggleCardLeft}>
+              <View style={[styles.waBadge, { backgroundColor: "rgba(37, 211, 102, 0.12)" }]}>
+                <MessageCircle size={18} color="#25D366" />
+              </View>
+              <View style={styles.toggleTextCol}>
+                <Text style={[styles.toggleTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                  Send WhatsApp Reminder on Save
+                </Text>
+                <Text style={[styles.toggleSubtitle, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+                  Pre-fills message with 1-tap UPI payment link
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={sendWhatsAppReminder}
+              onValueChange={setSendWhatsAppReminder}
+              thumbColor={sendWhatsAppReminder ? "#25D366" : colors.surfaceElevated}
+              trackColor={{
+                false: colors.border,
+                true: "rgba(37, 211, 102, 0.4)",
+              }}
+            />
+          </View>
+        ) : null}
+
         {/* Save button */}
         <PressableScale
           haptic
@@ -248,6 +302,39 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 15,
   },
+  toggleCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  toggleCardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+    marginRight: 10,
+  },
+  waBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  toggleTextCol: {
+    flex: 1,
+  },
+  toggleTitle: {
+    fontSize: 13,
+  },
+  toggleSubtitle: {
+    fontSize: 11,
+    marginTop: 2,
+  },
   saveButton: {
     paddingVertical: 16,
     borderRadius: 16,
@@ -260,3 +347,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
 });
+

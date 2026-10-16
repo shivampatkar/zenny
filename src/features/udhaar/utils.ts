@@ -94,6 +94,51 @@ export function computeUdhaarOverview(entries: UdhaarEntry[]): UdhaarOverview {
   };
 }
 
+export interface UpiPaymentParams {
+  upiId: string;
+  payeeName?: string;
+  amountPaise: number;
+  note?: string;
+}
+
+/**
+ * Generates an NPCI-compliant UPI deep link URL.
+ * Opens Google Pay, PhonePe, Paytm, BHIM, Cred, etc. on Android.
+ */
+export function buildUpiPaymentUrl(params: UpiPaymentParams): string {
+  const rupees = (params.amountPaise / 100).toFixed(2);
+  const payee = encodeURIComponent(params.payeeName || "Zenny User");
+  const note = encodeURIComponent(params.note || "Udhaar Settlement");
+  const upiId = encodeURIComponent(params.upiId);
+  return `upi://pay?pa=${upiId}&pn=${payee}&am=${rupees}&cu=INR&tn=${note}`;
+}
+
+/**
+ * Builds the unencoded text reminder message including clickable UPI link.
+ */
+export function generateWhatsAppReminderMessage(
+  friendName: string,
+  netBalancePaise: number,
+  note?: string | null,
+  upiSettings?: { upiId?: string; payeeName?: string }
+): string {
+  const amountStr = formatMoney(Math.abs(netBalancePaise));
+  const noteSnippet = note ? ` (${note})` : "";
+
+  let upiSection = "";
+  if (upiSettings?.upiId?.trim()) {
+    const upiLink = buildUpiPaymentUrl({
+      upiId: upiSettings.upiId.trim(),
+      payeeName: upiSettings.payeeName,
+      amountPaise: Math.abs(netBalancePaise),
+      note: note || "Zenny Settlement",
+    });
+    upiSection = `\n\n👉 Tap to pay directly via GPay / PhonePe / Paytm:\n${upiLink}\n\nUPI ID: ${upiSettings.upiId.trim()}`;
+  }
+
+  return `Hey ${friendName}! Just a gentle reminder regarding ${amountStr}${noteSnippet} on Zenny.${upiSection}\n\nWhenever you get a moment! 👍`;
+}
+
 /**
  * Formats a friendly WhatsApp reminder message and deep link URL.
  */
@@ -101,12 +146,10 @@ export function generateWhatsAppReminderUrl(
   friendName: string,
   phone: string | null,
   netBalancePaise: number,
-  note?: string | null
+  note?: string | null,
+  upiSettings?: { upiId?: string; payeeName?: string }
 ): string {
-  const amountStr = formatMoney(Math.abs(netBalancePaise));
-  const noteSnippet = note ? ` (${note})` : "";
-  const message = `Hey ${friendName}! Just a gentle reminder regarding ${amountStr}${noteSnippet} on Zenny. Whenever you get a moment! 👍`;
-
+  const message = generateWhatsAppReminderMessage(friendName, netBalancePaise, note, upiSettings);
   const encodedMessage = encodeURIComponent(message);
 
   if (phone) {

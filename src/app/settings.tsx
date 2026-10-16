@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -18,6 +19,7 @@ import { useTransactions } from "@/features/transactions/hooks";
 import { useAppLock } from "@/features/security/useAppLock";
 import { DEFAULT_CATEGORIES } from "@/features/categories/data";
 import { shareTransactionsCsv } from "@/features/export/csv";
+import { useUpiSettings } from "@/features/profile/useUpiSettings";
 import {
   Check,
   ChevronRight,
@@ -25,7 +27,9 @@ import {
   Fingerprint,
   Info,
   Landmark,
+  MessageCircle,
   Moon,
+  QrCode,
   Radio,
   Shield,
   Smartphone,
@@ -38,6 +42,16 @@ export default function SettingsScreen() {
   const { data: accounts = [] } = useAccounts();
   const { data: transactions = [] } = useTransactions();
   const { isLockEnabled, setLockEnabled } = useAppLock();
+  const {
+    upiId,
+    payeeName,
+    autoPromptWhatsApp,
+    setUpiId,
+    setPayeeName,
+    setAutoPromptWhatsApp,
+  } = useUpiSettings();
+  const [upiInput, setUpiInput] = useState(upiId);
+  const [nameInput, setNameInput] = useState(payeeName);
   const [isExporting, setIsExporting] = useState(false);
 
   const handleExportCsv = async () => {
@@ -216,6 +230,105 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Section: UPI & Payments */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+            PAYMENTS & REMINDERS
+          </Text>
+
+          <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            {/* UPI ID input row */}
+            <View style={[styles.inputRow, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
+              <View style={[styles.iconBox, { backgroundColor: "rgba(34, 197, 139, 0.12)" }]}>
+                <QrCode size={18} color={colors.positive} />
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Receiving UPI ID
+                </Text>
+                <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
+                  Embedded in WhatsApp reminders & dynamic QR codes
+                </Text>
+                <TextInput
+                  value={upiInput}
+                  onChangeText={(val) => {
+                    setUpiInput(val);
+                    setUpiId(val);
+                  }}
+                  placeholder="e.g. yourname@okhdfcbank"
+                  placeholderTextColor={colors.textSecondary}
+                  style={[
+                    styles.textInputStyle,
+                    {
+                      backgroundColor: colors.surfaceElevated,
+                      borderColor: colors.border,
+                      color: colors.text,
+                      fontFamily: fonts.medium,
+                    },
+                  ]}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            {/* Payee Name input row */}
+            <View style={[styles.inputRow, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
+              <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
+                <Landmark size={18} color={colors.textSecondary} />
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Payee Display Name
+                </Text>
+                <TextInput
+                  value={nameInput}
+                  onChangeText={(val) => {
+                    setNameInput(val);
+                    setPayeeName(val);
+                  }}
+                  placeholder="e.g. Shivam Patkar"
+                  placeholderTextColor={colors.textSecondary}
+                  style={[
+                    styles.textInputStyle,
+                    {
+                      backgroundColor: colors.surfaceElevated,
+                      borderColor: colors.border,
+                      color: colors.text,
+                      fontFamily: fonts.medium,
+                    },
+                  ]}
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            {/* Auto WhatsApp reminder toggle row */}
+            <View style={styles.simpleRow}>
+              <View style={[styles.iconBox, { backgroundColor: "rgba(37, 211, 102, 0.12)" }]}>
+                <MessageCircle size={18} color="#25D366" />
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Auto-Prompt on Udhaar
+                </Text>
+                <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
+                  Automatically open WhatsApp when recording lent money
+                </Text>
+              </View>
+              <Switch
+                value={autoPromptWhatsApp}
+                onValueChange={(val) => {
+                  Haptics.selectionAsync();
+                  setAutoPromptWhatsApp(val);
+                }}
+                trackColor={{ false: colors.surfaceElevated, true: "#25D366" }}
+                thumbColor={colors.onPrimary}
+              />
+            </View>
+          </View>
+        </View>
+
         {/* Section: Data & Export */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
@@ -383,5 +496,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+  },
+  inputRow: {
+    flexDirection: "row",
+    padding: 16,
+    gap: 14,
+  },
+  textInputStyle: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 8,
+    fontSize: 14,
   },
 });
