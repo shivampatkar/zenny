@@ -21,12 +21,14 @@ import { useAccounts } from "@/features/accounts/hooks";
 import { AccountsCarousel } from "@/features/accounts/components/AccountsCarousel";
 import { AddAccountModal } from "@/features/accounts/components/AddAccountModal";
 import { RecentTransactionsSection } from "@/features/transactions/components/RecentTransactionsSection";
+import { useSpendable } from "@/features/reserves/hooks";
 import { formatMoney } from "@/lib/money";
-import { getGreeting, getMonthBounds } from "@/lib/dates";
+import { getGreeting } from "@/lib/dates";
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  ChevronRight,
   Eye,
   EyeOff,
   Landmark,
@@ -75,10 +77,20 @@ function formatChange(pct: number): string {
 interface HeroCardProps {
   isLoading: boolean;
   spendablePaise: number;
+  safeTodayPaise: number;
   totalPaise: number;
+  totalReservedPaise: number;
+  onPress: () => void;
 }
 
-const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPaise }) => {
+const HeroCard: React.FC<HeroCardProps> = ({
+  isLoading,
+  spendablePaise,
+  safeTodayPaise,
+  totalPaise,
+  totalReservedPaise,
+  onPress,
+}) => {
   const { fonts, heroGradient } = useTheme();
   const reduceMotion = useReducedMotion();
   const [hidden, setHidden] = useState(false);
@@ -86,9 +98,6 @@ const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPai
   const [trackWidth, setTrackWidth] = useState(0);
   const progress = useSharedValue(0);
 
-  // Safe to spend today = spendable / days left in month, today included.
-  const daysLeft = getMonthBounds().daysRemaining + 1;
-  const safeTodayPaise = Math.floor(Math.max(0, spendablePaise) / daysLeft);
   const share = totalPaise > 0 ? Math.min(1, Math.max(0, spendablePaise / totalPaise)) : 0;
 
   React.useEffect(() => {
@@ -122,9 +131,16 @@ const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPai
       ) : null}
 
       <View style={styles.heroTopRow}>
-        <Text style={[styles.heroLabel, { color: heroGradient.textMuted, fontFamily: fonts.bold }]}>
-          Spendable money
-        </Text>
+        <Pressable
+          onPress={onPress}
+          hitSlop={8}
+          style={styles.heroTitlePressable}
+        >
+          <Text style={[styles.heroLabel, { color: heroGradient.textMuted, fontFamily: fonts.bold }]}>
+            Spendable money
+          </Text>
+          <ChevronRight size={14} color={heroGradient.textMuted} />
+        </Pressable>
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -149,17 +165,23 @@ const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPai
           ••••••
         </Text>
       ) : (
-        <AnimatedNumber
-          value={spendablePaise}
-          animateChanges={false}
-          style={[
-            styles.heroAmount,
-            { color: heroGradient.text, fontFamily: fonts.extrabold, fontVariant: ["tabular-nums"] },
-          ]}
-        />
+        <Pressable onPress={onPress}>
+          <AnimatedNumber
+            value={spendablePaise}
+            animateChanges={false}
+            style={[
+              styles.heroAmount,
+              { color: heroGradient.text, fontFamily: fonts.extrabold, fontVariant: ["tabular-nums"] },
+            ]}
+          />
+        </Pressable>
       )}
 
-      <View style={[styles.safeChip, { backgroundColor: heroGradient.chip }]}>
+      <PressableScale
+        haptic
+        onPress={onPress}
+        style={[styles.safeChip, { backgroundColor: heroGradient.chip }]}
+      >
         <Text style={[styles.safeLabel, { color: heroGradient.textMuted, fontFamily: fonts.medium }]}>
           Safe to spend today
         </Text>
@@ -171,9 +193,9 @@ const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPai
         >
           {isLoading || hidden ? "••••" : formatMoney(safeTodayPaise)}
         </Text>
-      </View>
+      </PressableScale>
 
-      <View>
+      <Pressable onPress={onPress}>
         <View
           style={[styles.track, { backgroundColor: heroGradient.track }]}
           onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
@@ -183,9 +205,11 @@ const HeroCard: React.FC<HeroCardProps> = ({ isLoading, spendablePaise, totalPai
         <Text style={[styles.trackCaption, { color: heroGradient.textMuted, fontFamily: fonts.medium }]}>
           {isLoading || hidden
             ? " "
+            : totalReservedPaise > 0
+            ? `${formatMoney(totalReservedPaise)} reserved for EMIs & goals · Tap for details`
             : `${Math.round(share * 100)}% of your ${formatMoney(totalPaise)} total balance is spendable`}
         </Text>
-      </View>
+      </Pressable>
     </View>
   );
 };
@@ -261,14 +285,20 @@ const StatTile: React.FC<StatTileProps> = ({
 export default function HomeScreen() {
   const { colors, fonts } = useTheme();
   const { data: accounts = [], isLoading } = useAccounts();
+  const { summary: spendableSummary, isLoading: spendableLoading } = useSpendable();
   const [addAccountVisible, setAddAccountVisible] = useState(false);
   const [period, setPeriod] = useState<Period>("month");
 
   const activeAccounts = accounts.filter((a) => !a.is_archived);
-  const spendablePaise = activeAccounts
-    .filter((a) => a.include_in_spendable)
-    .reduce((sum, a) => sum + (a.balance || 0), 0);
   const totalPaise = activeAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
+  const spendablePaise = spendableSummary
+    ? spendableSummary.spendable
+    : activeAccounts
+        .filter((a) => a.include_in_spendable)
+        .reduce((sum, a) => sum + (a.balance || 0), 0);
+  const safeTodayPaise = spendableSummary ? spendableSummary.safe_today : 0;
+  const totalReservedPaise = spendableSummary ? spendableSummary.total_reserved_hold : 0;
+  const isHeroLoading = isLoading || spendableLoading;
 
   const userName = "Shivam";
   const overview = SAMPLE_OVERVIEW[period];
@@ -303,7 +333,14 @@ export default function HomeScreen() {
   return (
     <Screen headerLeft={headerLeft} headerRight={headerRight} contentStyle={styles.content}>
       <Animated.View entering={enter(0)}>
-        <HeroCard isLoading={isLoading} spendablePaise={spendablePaise} totalPaise={totalPaise} />
+        <HeroCard
+          isLoading={isHeroLoading}
+          spendablePaise={spendablePaise}
+          safeTodayPaise={safeTodayPaise}
+          totalPaise={totalPaise}
+          totalReservedPaise={totalReservedPaise}
+          onPress={() => router.push("/spendable" as any)}
+        />
       </Animated.View>
 
       <Animated.View entering={enter(1)} style={styles.actionsRow}>
@@ -399,6 +436,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  heroTitlePressable: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   heroLabel: {
     fontSize: 14,

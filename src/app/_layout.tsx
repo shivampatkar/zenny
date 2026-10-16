@@ -52,6 +52,9 @@ function RootNavigator() {
         <Stack.Screen name="settings" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="transaction/[id]" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="balance-correction" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="spendable" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="reserves/index" options={{ presentation: "card", animation: "slide_from_right" }} />
+        <Stack.Screen name="reserves/add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
       <Toast />
       <LockOverlay />
