@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from "react-native";
+import { View, Text, StyleSheet, Pressable, LayoutChangeEvent, Alert } from "react-native";
 import Animated, {
   Easing,
   FadeInDown,
@@ -22,12 +22,14 @@ import { AccountsCarousel } from "@/features/accounts/components/AccountsCarouse
 import { AddAccountModal } from "@/features/accounts/components/AddAccountModal";
 import { RecentTransactionsSection } from "@/features/transactions/components/RecentTransactionsSection";
 import { useSpendable } from "@/features/reserves/hooks";
+import { useLedgerStore } from "@/features/ledgers/store";
 import { formatMoney } from "@/lib/money";
 import { getGreeting } from "@/lib/dates";
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
@@ -303,6 +305,37 @@ export default function HomeScreen() {
   const userName = "Shivam";
   const overview = SAMPLE_OVERVIEW[period];
 
+  const { activeLedgerId, ledgers, setActiveLedgerId, addLedger } = useLedgerStore();
+  const activeLedger = ledgers.find((l) => l.id === activeLedgerId) || ledgers[0];
+
+  const handleSwitchLedger = () => {
+    Haptics.selectionAsync();
+    Alert.alert(
+      "Switch Ledger",
+      "Select an active financial ledger:",
+      [
+        ...ledgers.map((l) => ({
+          text: l.id === activeLedgerId ? `✓ ${l.name}` : l.name,
+          onPress: () => setActiveLedgerId(l.id),
+        })),
+        {
+          text: "+ Add New Book",
+          onPress: () => {
+            const promptFn = (Alert as any).prompt;
+            if (promptFn) {
+              promptFn("New Ledger", "Enter ledger name (e.g. Vacation, Family)", (text: string) => {
+                if (text?.trim()) addLedger(text.trim(), "other");
+              });
+            } else {
+              addLedger(`Book ${ledgers.length + 1}`, "other");
+            }
+          },
+        },
+        { text: "Cancel", style: "cancel" },
+      ]
+    );
+  };
+
   const headerLeft = (
     <>
       <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated }]}>
@@ -314,7 +347,15 @@ export default function HomeScreen() {
         <Text style={[styles.greeting, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
           {getGreeting()}
         </Text>
-        <Text style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>{userName}</Text>
+        <Pressable onPress={handleSwitchLedger} hitSlop={6} style={styles.nameRow}>
+          <Text style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>{userName}</Text>
+          <View style={[styles.ledgerBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.ledgerBadgeText, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+              {activeLedger.name}
+            </Text>
+            <ChevronDown size={11} color={colors.textSecondary} />
+          </View>
+        </Pressable>
       </View>
     </>
   );
@@ -416,6 +457,23 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 16,
     lineHeight: 22,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  ledgerBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  ledgerBadgeText: {
+    fontSize: 10,
   },
   iconButton: {
     width: 40,

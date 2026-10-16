@@ -1,27 +1,54 @@
-import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch } from "react-native";
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme";
 import { useAccounts } from "@/features/accounts/hooks";
+import { useTransactions } from "@/features/transactions/hooks";
 import { useAppLock } from "@/features/security/useAppLock";
+import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { shareTransactionsCsv } from "@/features/export/csv";
 import {
-  X,
-  Moon,
-  Sun,
-  Smartphone,
   Check,
-  Landmark,
-  Shield,
+  Download,
   Fingerprint,
   Info,
+  Landmark,
+  Moon,
+  Shield,
+  Smartphone,
+  Sun,
+  X,
 } from "lucide-react-native";
 
 export default function SettingsScreen() {
   const { colors, fonts, themeMode, setThemeMode } = useTheme();
   const { data: accounts = [] } = useAccounts();
+  const { data: transactions = [] } = useTransactions();
   const { isLockEnabled, setLockEnabled } = useAppLock();
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportCsv = async () => {
+    try {
+      setIsExporting(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await shareTransactionsCsv(transactions, accounts, DEFAULT_CATEGORIES);
+    } catch {
+      Alert.alert("Export Failed", "Could not generate or share CSV export.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleSelectTheme = (mode: "dark" | "light" | "system") => {
     Haptics.selectionAsync();
@@ -184,6 +211,38 @@ export default function SettingsScreen() {
                 thumbColor={colors.onPrimary}
               />
             </View>
+          </View>
+        </View>
+
+        {/* Section: Data & Export */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+            DATA & BACKUP
+          </Text>
+
+          <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <TouchableOpacity
+              style={styles.simpleRow}
+              onPress={handleExportCsv}
+              activeOpacity={0.7}
+              disabled={isExporting}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
+                {isExporting ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Download size={18} color={colors.primary} />
+                )}
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Export Transactions (CSV)
+                </Text>
+                <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
+                  Download or share all {transactions.length} transactions as an Excel-compatible CSV
+                </Text>
+              </View>
+            </TouchableOpacity>
           </View>
         </View>
 

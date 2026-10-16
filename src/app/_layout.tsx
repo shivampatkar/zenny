@@ -55,6 +55,7 @@ function RootNavigator() {
         <Stack.Screen name="spendable" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="reserves/index" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="reserves/add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="udhaar/add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
       <Toast />
       <LockOverlay />
