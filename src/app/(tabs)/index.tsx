@@ -23,6 +23,7 @@ import { AddAccountModal } from "@/features/accounts/components/AddAccountModal"
 import { RecentTransactionsSection } from "@/features/transactions/components/RecentTransactionsSection";
 import { useSpendable } from "@/features/reserves/hooks";
 import { useLedgerStore } from "@/features/ledgers/store";
+import { usePendingCount } from "@/features/capture/hooks";
 import { formatMoney } from "@/lib/money";
 import { getGreeting } from "@/lib/dates";
 import {
@@ -36,6 +37,7 @@ import {
   Landmark,
   Plus,
   Settings,
+  Zap,
   type LucideIcon,
 } from "lucide-react-native";
 
@@ -301,6 +303,7 @@ export default function HomeScreen() {
   const safeTodayPaise = spendableSummary ? spendableSummary.safe_today : 0;
   const totalReservedPaise = spendableSummary ? spendableSummary.total_reserved_hold : 0;
   const isHeroLoading = isLoading || spendableLoading;
+  const pendingCount = usePendingCount();
 
   const userName = "Shivam";
   const overview = SAMPLE_OVERVIEW[period];
@@ -384,7 +387,33 @@ export default function HomeScreen() {
         />
       </Animated.View>
 
-      <Animated.View entering={enter(1)} style={styles.actionsRow}>
+      {pendingCount > 0 ? (
+        <Animated.View entering={enter(1)}>
+          <PressableScale
+            haptic
+            onPress={() => router.push("/(tabs)/inbox")}
+            style={[
+              styles.pendingBanner,
+              { backgroundColor: colors.positive + "15", borderColor: colors.positive + "40" },
+            ]}
+          >
+            <View style={[styles.pendingBannerIcon, { backgroundColor: colors.positive }]}>
+              <Zap size={14} color="#FFFFFF" strokeWidth={2.6} />
+            </View>
+            <View style={styles.pendingBannerTextWrap}>
+              <Text style={[styles.pendingBannerTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                {pendingCount} new {pendingCount === 1 ? "transaction" : "transactions"} captured
+              </Text>
+              <Text style={[styles.pendingBannerSubtitle, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
+                Tap to review & approve with 1 swipe
+              </Text>
+            </View>
+            <ChevronRight size={16} color={colors.textSecondary} />
+          </PressableScale>
+        </Animated.View>
+      ) : null}
+
+      <Animated.View entering={enter(pendingCount > 0 ? 2 : 1)} style={styles.actionsRow}>
         <QuickAction label="Expense" Icon={Plus} onPress={() => router.push({ pathname: "/add", params: { type: "expense" } })} />
         <QuickAction label="Income" Icon={ArrowDownLeft} onPress={() => router.push({ pathname: "/add", params: { type: "income" } })} />
         <QuickAction label="Transfer" Icon={ArrowLeftRight} onPress={() => router.push({ pathname: "/add", params: { type: "transfer" } })} />
@@ -603,5 +632,32 @@ const styles = StyleSheet.create({
   },
   tileChange: {
     fontSize: 11,
+  },
+  pendingBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  pendingBannerIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pendingBannerTextWrap: {
+    flex: 1,
+  },
+  pendingBannerTitle: {
+    fontSize: 14,
+  },
+  pendingBannerSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
   },
 });

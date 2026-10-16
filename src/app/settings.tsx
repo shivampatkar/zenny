@@ -20,11 +20,13 @@ import { DEFAULT_CATEGORIES } from "@/features/categories/data";
 import { shareTransactionsCsv } from "@/features/export/csv";
 import {
   Check,
+  ChevronRight,
   Download,
   Fingerprint,
   Info,
   Landmark,
   Moon,
+  Radio,
   Shield,
   Smartphone,
   Sun,
@@ -242,6 +244,34 @@ export default function SettingsScreen() {
                   Download or share all {transactions.length} transactions as an Excel-compatible CSV
                 </Text>
               </View>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Section: Auto-Capture & Diagnostics */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+            AUTO-CAPTURE & DIAGNOSTICS
+          </Text>
+
+          <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => router.push("/settings/capture-log" as any)}
+              style={styles.simpleRow}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.primary + "1A" }]}>
+                <Radio size={18} color={colors.primary} />
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Capture Log & Diagnostics
+                </Text>
+                <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
+                  View raw Kotak SMS, notifications & parser logs
+                </Text>
+              </View>
+              <ChevronRight size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>

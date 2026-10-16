@@ -249,3 +249,117 @@ export const deleteTransaction = async (id: string): Promise<void> => {
   const updated = local.filter((t) => t.id !== id);
   await saveLocalTransactions(updated);
 };
+
+export const createPendingTransaction = async (input: {
+  account_id: string;
+  amount: number; // in paise
+  merchant?: string | null;
+  category_id?: string | null;
+  sources: string[];
+  upi_ref?: string | null;
+  occurred_at?: string;
+}): Promise<Transaction> => {
+  const local = await getLocalTransactions();
+  const id = `tx-pending-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const occurred_at = input.occurred_at || new Date().toISOString();
+
+  const newTx: Transaction = {
+    id,
+    user_id: "local-user",
+    ledger_id: "default-ledger",
+    account_id: input.account_id,
+    to_account_id: null,
+    type: "expense",
+    direction: "out",
+    amount: Math.abs(input.amount),
+    category_id: input.category_id || null,
+    merchant: input.merchant || null,
+    note: null,
+    occurred_at,
+    status: "pending",
+    sources: input.sources,
+    upi_ref: input.upi_ref || null,
+    created_at: new Date().toISOString(),
+  };
+
+  // Pending does NOT adjust balance yet!
+  const updated = [newTx, ...local];
+  await saveLocalTransactions(updated);
+  return newTx;
+};
+
+export const updatePendingTransaction = async (
+  id: string,
+  patch: Partial<Pick<Transaction, "merchant" | "category_id" | "upi_ref" | "sources" | "occurred_at">>
+): Promise<Transaction | null> => {
+  const local = await getLocalTransactions();
+  const idx = local.findIndex((t) => t.id === id);
+  if (idx < 0) return null;
+
+  const updatedTx: Transaction = {
+    ...local[idx],
+    ...patch,
+  };
+  local[idx] = updatedTx;
+  await saveLocalTransactions(local);
+  return updatedTx;
+};
+
+export const confirmPendingTransaction = async (
+  id: string,
+  categoryId?: string | null
+): Promise<Transaction | null> => {
+  const local = await getLocalTransactions();
+  const idx = local.findIndex((t) => t.id === id);
+  if (idx < 0) return null;
+
+  const tx = local[idx];
+  const finalCategory = categoryId !== undefined ? categoryId : tx.category_id;
+
+  // Confirming deducts balance now
+  await adjustAccountBalance(tx.account_id, -tx.amount);
+
+  const confirmedTx: Transaction = {
+    ...tx,
+    status: "confirmed",
+    category_id: finalCategory,
+  };
+
+  local[idx] = confirmedTx;
+  await saveLocalTransactions(local);
+
+  if (isSupabaseConfigured) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      await supabase.from("transactions").upsert({
+        id: confirmedTx.id,
+        user_id: user.id,
+        ledger_id: confirmedTx.ledger_id || "default-ledger",
+        account_id: confirmedTx.account_id,
+        to_account_id: null,
+        type: confirmedTx.type,
+        direction: confirmedTx.direction,
+        amount: confirmedTx.amount / 100,
+        category_id: confirmedTx.category_id,
+        merchant: confirmedTx.merchant,
+        occurred_at: confirmedTx.occurred_at,
+        status: "confirmed",
+        sources: confirmedTx.sources,
+        upi_ref: confirmedTx.upi_ref,
+      } as any);
+    }
+  }
+
+  return confirmedTx;
+};
+
+export const dismissPendingTransaction = async (id: string): Promise<void> => {
+  const local = await getLocalTransactions();
+  // Simply remove without touching account balance
+  const updated = local.filter((t) => t.id !== id);
+  await saveLocalTransactions(updated);
+};
+

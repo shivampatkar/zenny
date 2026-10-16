@@ -12,6 +12,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { HandCoins, House, Inbox, Plus, TrendingUp, type LucideIcon } from "lucide-react-native";
 import { useTheme } from "@/theme";
+import { usePendingCount } from "@/features/capture/hooks";
 
 export const TAB_BAR_HEIGHT = 64;
 const TAB_BAR_SIDE_MARGIN = 16;
@@ -41,11 +42,12 @@ interface TabItemProps {
   label: string;
   Icon: LucideIcon;
   focused: boolean;
+  badge?: number;
   onPress: () => void;
   onLongPress: () => void;
 }
 
-const TabItem: React.FC<TabItemProps> = ({ label, Icon, focused, onPress, onLongPress }) => {
+const TabItem: React.FC<TabItemProps> = ({ label, Icon, focused, badge, onPress, onLongPress }) => {
   const { colors, fonts } = useTheme();
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(focused ? 1.1 : 1);
@@ -69,6 +71,13 @@ const TabItem: React.FC<TabItemProps> = ({ label, Icon, focused, onPress, onLong
     >
       <Animated.View style={iconStyle}>
         <Icon size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+        {badge && badge > 0 ? (
+          <View style={[styles.badgeWrap, { backgroundColor: colors.negative }]}>
+            <Text style={[styles.badgeText, { fontFamily: fonts.bold }]}>
+              {badge > 9 ? "9+" : badge}
+            </Text>
+          </View>
+        ) : null}
       </Animated.View>
       <Text style={[styles.label, { color, fontFamily: focused ? fonts.bold : fonts.medium }]}>{label}</Text>
     </Pressable>
@@ -120,6 +129,7 @@ const CenterFab: React.FC = () => {
  */
 export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
   const { colors, isDark } = useTheme();
+  const pendingCount = usePendingCount();
   const bottom = useBottomOffset();
   const reduceMotion = useReducedMotion();
   const slotWidth = useSharedValue(0);
@@ -187,6 +197,7 @@ export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) =>
                 label={meta.label}
                 Icon={meta.Icon}
                 focused={focused}
+                badge={route.name === "inbox" ? pendingCount : undefined}
                 onPress={onPress}
                 onLongPress={onLongPress}
               />
@@ -248,5 +259,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: -22,
+  },
+  badgeWrap: {
+    position: "absolute",
+    top: -4,
+    right: -8,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 9.5,
   },
 });

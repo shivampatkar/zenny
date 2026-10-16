@@ -1,0 +1,7 @@
+{
+  "name": "notification-capture",
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["expo.modules.notificationcapture.NotificationCaptureModule"]
+  }
+}
