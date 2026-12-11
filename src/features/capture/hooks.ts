@@ -8,6 +8,7 @@ import {
   dismissPendingTransaction,
   updatePendingTransaction,
 } from "@/features/transactions/api";
+import { useLedgerScope } from "@/features/ledgers/store";
 import { Transaction } from "@/features/transactions/types";
 import { drainAndProcessCaptures } from "./pipeline";
 import { learnMerchantRule } from "./merchantRules";
@@ -22,12 +23,13 @@ const ACCOUNTS_KEY = ["accounts"];
 export function usePendingTransactions() {
   const queryClient = useQueryClient();
 
+  const scope = useLedgerScope();
   const query = useQuery({
-    queryKey: PENDING_QUERY_KEY,
+    queryKey: [...PENDING_QUERY_KEY, scope],
     queryFn: async () => {
       // Drain background queue first
       await drainAndProcessCaptures();
-      const all = await fetchTransactions();
+      const all = await fetchTransactions(scope);
       return all.filter((t) => t.status === "pending");
     },
     staleTime: 5000,
@@ -112,10 +114,11 @@ export function usePendingTransactions() {
 }
 
 export function usePendingCount() {
+  const scope = useLedgerScope();
   const { data } = useQuery({
-    queryKey: PENDING_QUERY_KEY,
+    queryKey: [...PENDING_QUERY_KEY, scope],
     queryFn: async () => {
-      const all = await fetchTransactions();
+      const all = await fetchTransactions(scope);
       return all.filter((t) => t.status === "pending");
     },
     staleTime: 5000,

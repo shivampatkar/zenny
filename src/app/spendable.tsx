@@ -30,7 +30,7 @@ import { formatMoney } from "@/lib/money";
 export default function SpendableBreakdownScreen() {
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
-  const { summary, isLoading } = useSpendable();
+  const { summary, isLoading, isError, refetch } = useSpendable();
   const { data: accounts } = useAccounts();
   const markEmiPaidMutation = useMarkEmiPaid();
 
@@ -73,7 +73,11 @@ export default function SpendableBreakdownScreen() {
         </PressableScale>
       </View>
 
-      {isLoading || !summary ? (
+      {isError ? (
+        <Pressable accessibilityRole="button" onPress={refetch} style={{ padding: 16 }}>
+          <Text style={{ color: colors.primary }}>Balance unavailable · Retry</Text>
+        </Pressable>
+      ) : isLoading || !summary ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>

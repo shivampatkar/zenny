@@ -12,7 +12,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useTheme, fonts } from "@/theme";
 import { useTransactions, useDeleteTransaction } from "@/features/transactions/hooks";
-import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { useCategories } from "@/features/categories/hooks";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 import { useAccounts } from "@/features/accounts/hooks";
 import { formatMoney } from "@/lib/money";
@@ -29,6 +29,7 @@ import {
 } from "lucide-react-native";
 
 export default function TransactionDetailScreen() {
+  const categoryList = useCategories();
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: transactions = [] } = useTransactions();
@@ -55,7 +56,7 @@ export default function TransactionDetailScreen() {
     );
   }
 
-  const category = DEFAULT_CATEGORIES.find((c) => c.id === transaction.category_id) || {
+  const category = categoryList.find((c) => c.id === transaction.category_id) || {
     id: "unknown",
     name: "General",
     icon: "CircleDollarSign",

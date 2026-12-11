@@ -13,7 +13,6 @@ import * as Haptics from "expo-haptics";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme, fonts } from "@/theme";
 import { useAccounts } from "@/features/accounts/hooks";
-import { setAccountBalance } from "@/features/accounts/api";
 import { createTransaction } from "@/features/transactions/api";
 import { toPaise, formatMoney } from "@/lib/money";
 import { showToast } from "@/components/Toast";
@@ -48,15 +47,11 @@ export default function BalanceCorrectionScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     try {
-      // 1. Set the exact balance
-      await setAccountBalance(selectedAccount.id, actualBalancePaise);
-
-      // 2. If there's a difference, log an adjustment transaction
       if (deltaPaise !== 0) {
         await createTransaction({
           account_id: selectedAccount.id,
           type: "adjustment",
-          amount: Math.abs(deltaPaise),
+          amount: deltaPaise,
           merchant: "Balance Correction",
           note: `Adjusted by ${deltaPaise > 0 ? "+" : "−"}${formatMoney(Math.abs(deltaPaise))}`,
         });
@@ -67,8 +62,8 @@ export default function BalanceCorrectionScreen() {
 
       showToast(`Updated ${selectedAccount.name} to ${formatMoney(actualBalancePaise)}`);
       router.back();
-    } catch (error) {
-      console.error("Balance correction failed", error);
+    } catch {
+      showToast("Balance correction could not be saved.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };

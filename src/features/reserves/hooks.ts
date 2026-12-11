@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLedgerScope } from "@/features/ledgers/store";
 import { useAccounts } from "@/features/accounts/hooks";
 import {
   createReserve,
@@ -16,35 +17,39 @@ import {
 import { CreateReserveInput, Reserve, SpendableSummary } from "./types";
 
 export const useReserves = () => {
+  const scope = useLedgerScope();
   return useQuery<Reserve[]>({
-    queryKey: ["reserves"],
-    queryFn: fetchReserves,
+    queryKey: ["reserves", scope],
+    queryFn: () => fetchReserves(scope),
   });
 };
 
 export const useReservePayments = (month?: string) => {
+  const scope = useLedgerScope();
   const targetMonth = month ?? getMonthKey();
   return useQuery({
-    queryKey: ["reserve_payments", targetMonth],
-    queryFn: () => fetchReservePayments(targetMonth),
+    queryKey: ["reserve_payments", scope, targetMonth],
+    queryFn: () => fetchReservePayments(targetMonth, scope),
   });
 };
 
 export const useSpendable = (): {
   summary: SpendableSummary | null;
+  isError: boolean;
   isLoading: boolean;
   refetch: () => void;
 } => {
-  const { data: accounts, isLoading: accountsLoading, refetch: refetchAccounts } = useAccounts();
-  const { data: reserves, isLoading: reservesLoading, refetch: refetchReserves } = useReserves();
-  const { data: payments, isLoading: paymentsLoading, refetch: refetchPayments } = useReservePayments();
+  const { data: accounts, isLoading: accountsLoading, isError: accountsFailed, refetch: refetchAccounts } = useAccounts();
+  const { data: reserves, isLoading: reservesLoading, isError: reservesFailed, refetch: refetchReserves } = useReserves();
+  const { data: payments, isLoading: paymentsLoading, isError: paymentsFailed, refetch: refetchPayments } = useReservePayments();
 
   const isLoading = accountsLoading || reservesLoading || paymentsLoading;
 
   if (isLoading || !accounts || !reserves || !payments) {
     return {
       summary: null,
-      isLoading: true,
+      isLoading,
+      isError: accountsFailed || reservesFailed || paymentsFailed,
       refetch: () => {
         refetchAccounts();
         refetchReserves();
@@ -62,6 +67,7 @@ export const useSpendable = (): {
   return {
     summary,
     isLoading: false,
+    isError: false,
     refetch: () => {
       refetchAccounts();
       refetchReserves();

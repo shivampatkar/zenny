@@ -1,3 +1,4 @@
+import { useLedgerScope } from "@/features/ledgers/store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createUdhaarEntry,
@@ -9,9 +10,10 @@ import { CreateUdhaarInput, UdhaarEntry, UdhaarOverview } from "./types";
 import { computeUdhaarOverview } from "./utils";
 
 export const useUdhaarEntries = () => {
+  const { userId } = useLedgerScope();
   return useQuery<UdhaarEntry[]>({
-    queryKey: ["udhaar"],
-    queryFn: fetchUdhaarEntries,
+    queryKey: ["udhaar", userId],
+    queryFn: () => fetchUdhaarEntries(userId),
   });
 };
 

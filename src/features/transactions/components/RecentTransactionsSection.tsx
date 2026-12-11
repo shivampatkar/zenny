@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useTheme, fonts } from "@/theme";
 import { useTransactions } from "../hooks";
 import { Transaction, DateGroupedTransactions } from "../types";
@@ -7,11 +7,12 @@ import { TransactionItem } from "./TransactionItem";
 import { Skeleton } from "@/components/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { formatRelativeDate } from "@/lib/dates";
+import { router } from "expo-router";
 import { Receipt } from "lucide-react-native";
 
 export const RecentTransactionsSection: React.FC = () => {
   const { colors } = useTheme();
-  const { data: transactions = [], isLoading } = useTransactions();
+  const { data: transactions = [], isLoading, isError, refetch } = useTransactions();
 
   // Group transactions by calendar day
   const grouped = useMemo<DateGroupedTransactions[]>(() => {
@@ -47,6 +48,8 @@ export const RecentTransactionsSection: React.FC = () => {
     );
   }
 
+  if (isError) return <Pressable accessibilityRole="button" onPress={() => void refetch()}><Text style={{ color: colors.primary }}>Activity unavailable · Retry</Text></Pressable>;
+
   if (transactions.length === 0) {
     return (
       <View style={styles.container}>
@@ -56,8 +59,9 @@ export const RecentTransactionsSection: React.FC = () => {
         <EmptyState
           Icon={Receipt}
           title="No transactions yet"
-          body="Tap the center + button to record your first expense or income in <5 seconds."
+          body="Expenses and income recorded in this book will appear here."
         />
+        <Pressable accessibilityRole="button" onPress={() => router.push("/add")} style={{ alignSelf: "center", padding: 14 }}><Text style={{ color: colors.primary, fontFamily: fonts.bold }}>Add your first expense</Text></Pressable>
       </View>
     );
   }

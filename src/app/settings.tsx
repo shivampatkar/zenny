@@ -14,10 +14,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme";
+import { useSession } from "@/features/auth/useSession";
 import { useAccounts } from "@/features/accounts/hooks";
 import { useTransactions } from "@/features/transactions/hooks";
 import { useAppLock } from "@/features/security/useAppLock";
-import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { useCategories } from "@/features/categories/hooks";
 import { shareTransactionsCsv } from "@/features/export/csv";
 import { useUpiSettings } from "@/features/profile/useUpiSettings";
 import {
@@ -38,6 +39,9 @@ import {
 } from "lucide-react-native";
 
 export default function SettingsScreen() {
+  const { user, isConfigured, signOut } = useSession();
+  const [authError, setAuthError] = React.useState("");
+  const categoryList = useCategories();
   const { colors, fonts, themeMode, setThemeMode } = useTheme();
   const { data: accounts = [] } = useAccounts();
   const { data: transactions = [] } = useTransactions();
@@ -58,7 +62,7 @@ export default function SettingsScreen() {
     try {
       setIsExporting(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      await shareTransactionsCsv(transactions, accounts, DEFAULT_CATEGORIES);
+      await shareTransactionsCsv(transactions, accounts, categoryList);
     } catch {
       Alert.alert("Export Failed", "Could not generate or share CSV export.");
     } finally {
@@ -115,6 +119,19 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {isConfigured && <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.simpleRow}>
+            <View style={styles.themeInfo}>
+              <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>{user ? "Cloud account" : "Device book"}</Text>
+              <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>{user?.email ?? "Sign in to open your cloud books."}</Text>
+              {authError ? <Text accessibilityRole="alert" style={{ color: colors.negative }}>{authError}</Text> : null}
+            </View>
+            <TouchableOpacity accessibilityRole="button" style={{ padding: 10 }} onPress={() => {
+              if (!user) router.push("/(auth)/sign-in");
+              else void signOut().catch(() => setAuthError("Couldn’t sign out. Try again."));
+            }}><Text style={{ color: colors.primary }}>{user ? "Sign out" : "Sign in"}</Text></TouchableOpacity>
+          </View>
+        </View>}
         {/* Section: Appearance */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>

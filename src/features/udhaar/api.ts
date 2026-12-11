@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { currentScope } from "@/features/ledgers/store";
+import { supabase } from "@/lib/supabase";
 import { CreateUdhaarInput, UdhaarEntry } from "./types";
 
 const LOCAL_UDHAAR_STORAGE_KEY = "@zenny:local_udhaar_entries";
@@ -68,29 +69,11 @@ export const saveLocalUdhaarEntries = async (
   );
 };
 
-export const fetchUdhaarEntries = async (): Promise<UdhaarEntry[]> => {
-  if (!isSupabaseConfigured) {
-    return getLocalUdhaarEntries();
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return getLocalUdhaarEntries();
-  }
-
-  const { data, error } = await supabase
-    .from("udhaar_entries")
-    .select("*")
-    .order("entry_date", { ascending: false });
-
-  if (error || !data || data.length === 0) {
-    return getLocalUdhaarEntries();
-  }
-
-  return data as unknown as UdhaarEntry[];
+export const fetchUdhaarEntries = async (userId = currentScope().userId): Promise<UdhaarEntry[]> => {
+  if (!userId) return getLocalUdhaarEntries();
+  const { data } = await supabase.from("udhaar_entries").select("*").eq("user_id", userId)
+    .order("entry_date", { ascending: false }).throwOnError();
+  return data.map(row => ({ ...row, amount: Math.round(row.amount * 100), status: row.status === "settled" ? "settled" : "open" }));
 };
 
 export const createUdhaarEntry = async (
@@ -109,32 +92,28 @@ export const createUdhaarEntry = async (
     created_at: new Date().toISOString(),
   };
 
+  const { userId } = currentScope();
+  if (userId) {
+    const { data } = await supabase.from("udhaar_entries").insert({
+      ...input, user_id: userId, amount: input.amount / 100, entry_date: newEntry.entry_date.slice(0, 10),
+    }).select("id,created_at").single().throwOnError();
+    return { ...newEntry, ...data, user_id: userId };
+  }
   const local = await getLocalUdhaarEntries();
   const updated = [newEntry, ...local];
   await saveLocalUdhaarEntries(updated);
-
-  if (isSupabaseConfigured) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (user) {
-      await supabase.from("udhaar_entries").insert({
-        friend_name: newEntry.friend_name,
-        friend_phone: newEntry.friend_phone,
-        direction: newEntry.direction,
-        amount: newEntry.amount,
-        entry_date: newEntry.entry_date,
-        note: newEntry.note,
-        status: newEntry.status,
-      } as any);
-    }
-  }
 
   return newEntry;
 };
 
 export const settleFriendUdhaar = async (friendName: string): Promise<void> => {
+  const { userId } = currentScope();
+  if (userId) {
+    const rows = (await fetchUdhaarEntries(userId)).filter(r => r.friend_name.trim().toLowerCase() === friendName.trim().toLowerCase() && r.status === "open");
+    if (rows.length) await supabase.from("udhaar_entries").update({ status: "settled" }).eq("user_id", userId)
+      .in("id", rows.map(r => r.id)).throwOnError();
+    return;
+  }
   const targetKey = friendName.trim().toLowerCase();
   const local = await getLocalUdhaarEntries();
 
@@ -147,19 +126,16 @@ export const settleFriendUdhaar = async (friendName: string): Promise<void> => {
 
   await saveLocalUdhaarEntries(updated);
 
-  if (isSupabaseConfigured) {
-    await (supabase.from("udhaar_entries") as any)
-      .update({ status: "settled" })
-      .ilike("friend_name", friendName.trim());
-  }
 };
 
 export const deleteUdhaarEntry = async (id: string): Promise<void> => {
+  const { userId } = currentScope();
+  if (userId) {
+    await supabase.from("udhaar_entries").delete().eq("user_id", userId).eq("id", id).throwOnError();
+    return;
+  }
   const local = await getLocalUdhaarEntries();
   const updated = local.filter((e) => e.id !== id);
   await saveLocalUdhaarEntries(updated);
 
-  if (isSupabaseConfigured) {
-    await supabase.from("udhaar_entries").delete().eq("id", id);
-  }
 };

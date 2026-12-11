@@ -1,3 +1,4 @@
+import { currentScope } from "@/features/ledgers/store";
 import { NotificationCapture } from "modules/notification-capture";
 import { insertRawCapture, updateRawCaptureStatus } from "./db";
 import { parseKotakCapture, isKotakCapture, normalizeMerchantKey } from "./parsers/kotak";
@@ -8,7 +9,7 @@ import {
   createPendingTransaction,
   updatePendingTransaction,
 } from "@/features/transactions/api";
-import { getLocalAccounts } from "@/features/accounts/api";
+import { fetchAccounts } from "@/features/accounts/api";
 
 export interface PipelineResult {
   drainedCount: number;
@@ -23,6 +24,7 @@ export interface PipelineResult {
  * runs the Kotak parser, deduplicates cross-source items, and populates Pending Inbox.
  */
 export async function drainAndProcessCaptures(): Promise<PipelineResult> {
+  const scope = currentScope();
   const drained = NotificationCapture.drainQueue();
   const result: PipelineResult = {
     drainedCount: drained.length,
@@ -36,11 +38,11 @@ export async function drainAndProcessCaptures(): Promise<PipelineResult> {
     return result;
   }
 
-  const accounts = await getLocalAccounts();
+  const accounts = await fetchAccounts(scope);
   const bankAccounts = accounts.filter((a) => a.type === "bank" && !a.is_archived);
   const defaultBank = bankAccounts[0] || accounts[0];
 
-  let currentTransactions = await fetchTransactions();
+  let currentTransactions = await fetchTransactions(scope);
 
   for (const item of drained) {
     // 1. Insert into local SQLite table raw_captures
@@ -97,7 +99,7 @@ export async function drainAndProcessCaptures(): Promise<PipelineResult> {
 
     if (match.isMatch && match.targetId && match.mergedData) {
       // Cross-source merge with existing pending/confirmed transaction
-      await updatePendingTransaction(match.targetId, match.mergedData);
+      await updatePendingTransaction(match.targetId, match.mergedData, scope);
       await updateRawCaptureStatus(rawRecord.id, {
         parse_status: "parsed",
         transaction_id: match.targetId,
@@ -117,7 +119,12 @@ export async function drainAndProcessCaptures(): Promise<PipelineResult> {
     } else {
       // 6. Brand new pending transaction
       // Match account by last4
-      let targetAccountId = defaultBank?.id || "default-kotak";
+      if (!defaultBank) {
+        await updateRawCaptureStatus(rawRecord.id, { parse_status: "unparsed", error: "No account in this book" });
+        result.unparsedCount++;
+        continue;
+      }
+      let targetAccountId = defaultBank.id;
       if (parsed.last4) {
         const matchedAcc = bankAccounts.find((a) => a.last4 === parsed.last4);
         if (matchedAcc) {
@@ -129,7 +136,7 @@ export async function drainAndProcessCaptures(): Promise<PipelineResult> {
       let suggestedCategoryId: string | null = null;
       if (parsed.merchantKey) {
         const suggestion = await getSuggestedCategory(parsed.merchantKey);
-        if (suggestion) {
+        if (suggestion && (!scope.userId || /^[0-9a-f-]{36}$/i.test(suggestion.categoryId))) {
           suggestedCategoryId = suggestion.categoryId;
         }
       }
@@ -142,7 +149,7 @@ export async function drainAndProcessCaptures(): Promise<PipelineResult> {
         sources: [parsed.source],
         upi_ref: parsed.upiRef,
         occurred_at: parsed.occurredAt,
-      });
+      }, scope);
 
       await updateRawCaptureStatus(rawRecord.id, {
         parse_status: "parsed",

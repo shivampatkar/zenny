@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, LayoutChangeEvent, Alert } from "react-native";
+import { View, Text, StyleSheet, Pressable, LayoutChangeEvent, TextInput, Modal, ScrollView } from "react-native";
 import Animated, {
   Easing,
   FadeInDown,
@@ -25,6 +25,9 @@ import { useSpendable } from "@/features/reserves/hooks";
 import { useLedgerStore } from "@/features/ledgers/store";
 import { usePendingCount } from "@/features/capture/hooks";
 import { formatMoney } from "@/lib/money";
+import { startOfDay, startOfWeek, startOfMonth } from "date-fns";
+import { BudgetWalkthrough } from "@/features/home/components/BudgetWalkthrough";
+import { useTransactions } from "@/features/transactions/hooks";
 import { getGreeting } from "@/lib/dates";
 import {
   ArrowDownLeft,
@@ -49,32 +52,10 @@ const PERIOD_OPTIONS: { id: Period; label: string }[] = [
   { id: "month", label: "This month" },
 ];
 
-const VS_LABEL: Record<Period, string> = {
-  today: "vs yesterday",
-  week: "vs last week",
-  month: "vs last month",
-};
-
-// TODO(Phase 1): replace with real aggregates once transactions are saved.
-// Sample numbers so the layout can be judged; amounts are integer paise.
-const SAMPLE_OVERVIEW: Record<
-  Period,
-  { incomePaise: number; incomeChangePct: number; expensePaise: number; expenseChangePct: number }
-> = {
-  month: { incomePaise: 8500000, incomeChangePct: 8.2, expensePaise: 4238000, expenseChangePct: 4.1 },
-  week: { incomePaise: 2000000, incomeChangePct: 5.0, expensePaise: 1140000, expenseChangePct: -2.4 },
-  today: { incomePaise: 0, incomeChangePct: 0, expensePaise: 45000, expenseChangePct: -12 },
-};
-
 const HERO_RADIUS = 24;
 const STAGGER_MS = 70;
 
 const enter = (index: number) => FadeInDown.delay(index * STAGGER_MS).duration(380).easing(Easing.out(Easing.cubic));
-
-function formatChange(pct: number): string {
-  if (pct === 0) return "0%";
-  return `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`;
-}
 
 /* ---------------------------------- Hero ---------------------------------- */
 
@@ -230,8 +211,8 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, Icon, onPress }) => {
   const { colors, fonts } = useTheme();
   return (
     <PressableScale haptic pressedScale={0.92} onPress={onPress} accessibilityLabel={label} style={styles.action}>
-      <View style={[styles.actionCircle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Icon size={21} color={colors.text} strokeWidth={2.2} />
+      <View style={[styles.actionCircle, { backgroundColor: colors.primary + "12" }]}>
+        <Icon size={21} color={colors.primary} strokeWidth={2.2} />
       </View>
       <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>{label}</Text>
     </PressableScale>
@@ -245,10 +226,7 @@ interface StatTileProps {
   Icon: LucideIcon;
   iconColor: string;
   amountPaise: number;
-  changePct: number;
-  /** Whether an increase is good news (income) or bad news (expenses). */
-  increaseIsGood: boolean;
-  vsLabel: string;
+  count: number;
 }
 
 const StatTile: React.FC<StatTileProps> = ({
@@ -256,14 +234,9 @@ const StatTile: React.FC<StatTileProps> = ({
   Icon,
   iconColor,
   amountPaise,
-  changePct,
-  increaseIsGood,
-  vsLabel,
+  count,
 }) => {
   const { colors, fonts } = useTheme();
-  const isNeutral = changePct === 0;
-  const isGood = increaseIsGood ? changePct > 0 : changePct < 0;
-  const changeColor = isNeutral ? colors.textSecondary : isGood ? colors.positive : colors.negative;
 
   return (
     <View style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -276,9 +249,8 @@ const StatTile: React.FC<StatTileProps> = ({
         duration={500}
         style={[styles.tileAmount, { color: colors.text, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] }]}
       />
-      <Text style={[styles.tileChange, { color: changeColor, fontFamily: fonts.semibold }]}>
-        {formatChange(changePct)}{" "}
-        <Text style={{ color: colors.textSecondary, fontFamily: fonts.regular }}>{vsLabel}</Text>
+      <Text style={[styles.tileChange, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+        {count} {count === 1 ? "transaction" : "transactions"}
       </Text>
     </View>
   );
@@ -289,7 +261,7 @@ const StatTile: React.FC<StatTileProps> = ({
 export default function HomeScreen() {
   const { colors, fonts } = useTheme();
   const { data: accounts = [], isLoading } = useAccounts();
-  const { summary: spendableSummary, isLoading: spendableLoading } = useSpendable();
+  const { summary: spendableSummary, isLoading: spendableLoading, isError: spendableFailed, refetch: reloadSpendable } = useSpendable();
   const [addAccountVisible, setAddAccountVisible] = useState(false);
   const [period, setPeriod] = useState<Period>("month");
 
@@ -305,55 +277,51 @@ export default function HomeScreen() {
   const isHeroLoading = isLoading || spendableLoading;
   const pendingCount = usePendingCount();
 
-  const userName = "Shivam";
-  const overview = SAMPLE_OVERVIEW[period];
+  const transactions = useTransactions();
+  const now = new Date();
+  const start = period === "today" ? startOfDay(now) : period === "week" ? startOfWeek(now, { weekStartsOn: 1 }) : startOfMonth(now);
+  const overview = { income: { amount: 0, count: 0 }, expense: { amount: 0, count: 0 } };
+  for (const tx of transactions.data ?? []) {
+    const occurred = Date.parse(tx.occurred_at);
+    if (tx.status === "confirmed" && occurred >= start.getTime() && occurred <= now.getTime()
+      && (tx.type === "income" || tx.type === "expense")) {
+      overview[tx.type].amount += tx.amount;
+      overview[tx.type].count++;
+    }
+  }
 
-  const { activeLedgerId, ledgers, setActiveLedgerId, addLedger } = useLedgerStore();
-  const activeLedger = ledgers.find((l) => l.id === activeLedgerId) || ledgers[0];
-
-  const handleSwitchLedger = () => {
-    Haptics.selectionAsync();
-    Alert.alert(
-      "Switch Ledger",
-      "Select an active financial ledger:",
-      [
-        ...ledgers.map((l) => ({
-          text: l.id === activeLedgerId ? `✓ ${l.name}` : l.name,
-          onPress: () => setActiveLedgerId(l.id),
-        })),
-        {
-          text: "+ Add New Book",
-          onPress: () => {
-            const promptFn = (Alert as any).prompt;
-            if (promptFn) {
-              promptFn("New Ledger", "Enter ledger name (e.g. Vacation, Family)", (text: string) => {
-                if (text?.trim()) addLedger(text.trim(), "other");
-              });
-            } else {
-              addLedger(`Book ${ledgers.length + 1}`, "other");
-            }
-          },
-        },
-        { text: "Cancel", style: "cancel" },
-      ]
-    );
-  };
+  const { scope, ledgers, select, add } = useLedgerStore();
+  const activeLedger = ledgers.find(l => l.id === scope.ledgerId) ?? ledgers[0];
+  const [choosing, setChoosing] = useState(false);
+  const [name, setName] = useState("");
+  const [bookError, setBookError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function choose(id?: string) {
+    setBusy(true);
+    try {
+      if (id) await select(id);
+      else await add(name);
+      setName(""); setChoosing(false); setBookError("");
+    } catch {
+      setBookError("Couldn’t open this book. Try again.");
+    } finally { setBusy(false); }
+  }
 
   const headerLeft = (
     <>
-      <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated }]}>
-        <Text style={[styles.avatarInitial, { color: colors.text, fontFamily: fonts.bold }]}>
-          {userName.charAt(0)}
+      <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+        <Text style={[styles.avatarInitial, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
+          z
         </Text>
       </View>
       <View>
         <Text style={[styles.greeting, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
           {getGreeting()}
         </Text>
-        <Pressable onPress={handleSwitchLedger} hitSlop={6} style={styles.nameRow}>
-          <Text style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>{userName}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={"Switch book, " + activeLedger.name} accessibilityState={{ expanded: choosing }} onPress={() => setChoosing(!choosing)} hitSlop={6} style={styles.nameRow}>
+          <Text style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>My budget</Text>
           <View style={[styles.ledgerBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.ledgerBadgeText, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+            <Text numberOfLines={1} style={[styles.ledgerBadgeText, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
               {activeLedger.name}
             </Text>
             <ChevronDown size={11} color={colors.textSecondary} />
@@ -376,15 +344,39 @@ export default function HomeScreen() {
 
   return (
     <Screen headerLeft={headerLeft} headerRight={headerRight} contentStyle={styles.content}>
+      <Modal visible={choosing} transparent animationType="fade" onRequestClose={() => setChoosing(false)}>
+        <View style={styles.bookBackdrop}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={[styles.bookSheet, { backgroundColor: colors.surface }]}
+            contentContainerStyle={styles.bookChoices}>
+        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>Switch book</Text>
+        {ledgers.map(l => <Pressable key={l.id} accessibilityRole="button" accessibilityState={{ selected: l.id === scope.ledgerId }}
+          disabled={busy} style={{ paddingVertical: 12 }} onPress={() => void choose(l.id)}>
+          <Text style={{ color: l.id === scope.ledgerId ? colors.primary : colors.text }}>{l.name}{l.id === scope.ledgerId ? "  ✓" : ""}</Text>
+        </Pressable>)}
+        <TextInput accessibilityLabel="New book name" placeholder="New book name" placeholderTextColor={colors.textSecondary}
+          style={{ padding: 12, color: colors.text, backgroundColor: colors.surfaceElevated, borderRadius: 10 }} value={name} onChangeText={setName} />
+        <Pressable accessibilityRole="button" disabled={busy || !name.trim()} onPress={() => void choose()} style={{ paddingVertical: 12 }}>
+          <Text style={{ color: name.trim() ? colors.primary : colors.textSecondary }}>Create book</Text>
+        </Pressable>
+        {bookError ? <Text accessibilityRole="alert" style={{ color: colors.negative }}>{bookError}</Text> : null}
+            <Pressable accessibilityRole="button" onPress={() => setChoosing(false)} style={{ paddingVertical: 12 }}>
+              <Text style={{ color: colors.textSecondary }}>Close</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
+      <BudgetWalkthrough />
       <Animated.View entering={enter(0)}>
-        <HeroCard
+        {spendableFailed ? <Pressable accessibilityRole="button" onPress={reloadSpendable} style={{ padding: 18 }}>
+          <Text style={{ color: colors.primary }}>Balance unavailable · Retry</Text>
+        </Pressable> : <HeroCard
           isLoading={isHeroLoading}
           spendablePaise={spendablePaise}
           safeTodayPaise={safeTodayPaise}
           totalPaise={totalPaise}
           totalReservedPaise={totalReservedPaise}
           onPress={() => router.push("/spendable" as any)}
-        />
+        />}
       </Animated.View>
 
       {pendingCount > 0 ? (
@@ -413,7 +405,7 @@ export default function HomeScreen() {
         </Animated.View>
       ) : null}
 
-      <Animated.View entering={enter(pendingCount > 0 ? 2 : 1)} style={styles.actionsRow}>
+      <Animated.View entering={enter(pendingCount > 0 ? 2 : 1)} style={[styles.actionsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <QuickAction label="Expense" Icon={Plus} onPress={() => router.push({ pathname: "/add", params: { type: "expense" } })} />
         <QuickAction label="Income" Icon={ArrowDownLeft} onPress={() => router.push({ pathname: "/add", params: { type: "income" } })} />
         <QuickAction label="Transfer" Icon={ArrowLeftRight} onPress={() => router.push({ pathname: "/add", params: { type: "transfer" } })} />
@@ -422,29 +414,29 @@ export default function HomeScreen() {
 
       <Animated.View entering={enter(2)} style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>Overview</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>Cash flow</Text>
         </View>
         <SegmentedControl options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
-        <View style={styles.tilesRow}>
+        {transactions.isLoading ? <Skeleton height={86} /> : transactions.isError ? (
+          <Pressable accessibilityRole="button" onPress={() => void transactions.refetch()}>
+            <Text style={{ color: colors.primary }}>Cash flow unavailable · Retry</Text>
+          </Pressable>
+        ) : <View style={styles.tilesRow}>
           <StatTile
             label="Income"
             Icon={ArrowDownLeft}
             iconColor={colors.positive}
-            amountPaise={overview.incomePaise}
-            changePct={overview.incomeChangePct}
-            increaseIsGood
-            vsLabel={VS_LABEL[period]}
+            amountPaise={overview.income.amount}
+            count={overview.income.count}
           />
           <StatTile
             label="Expenses"
             Icon={ArrowUpRight}
             iconColor={colors.negative}
-            amountPaise={overview.expensePaise}
-            changePct={overview.expenseChangePct}
-            increaseIsGood={false}
-            vsLabel={VS_LABEL[period]}
+            amountPaise={overview.expense.amount}
+            count={overview.expense.count}
           />
-        </View>
+        </View>}
       </Animated.View>
 
       <Animated.View entering={enter(3)}>
@@ -466,6 +458,9 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  bookBackdrop: { flex: 1, padding: 24, backgroundColor: "rgba(0,0,0,0.50)", justifyContent: "center", alignItems: "center" },
+  bookSheet: { flexGrow: 0, width: "100%", maxWidth: 420, maxHeight: "80%", borderRadius: 20 },
+  bookChoices: { padding: 20, gap: 6 },
   content: {
     gap: 24,
   },
@@ -477,7 +472,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   avatarInitial: {
-    fontSize: 15,
+    fontSize: 24,
   },
   greeting: {
     fontSize: 12,
@@ -502,6 +497,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   ledgerBadgeText: {
+    maxWidth: 88,
     fontSize: 10,
   },
   iconButton: {
@@ -576,18 +572,20 @@ const styles = StyleSheet.create({
 
   actionsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
   },
   action: {
     alignItems: "center",
     gap: 8,
-    minWidth: 64,
+    flex: 1,
   },
   actionCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -604,7 +602,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 20,
   },
   tilesRow: {
     flexDirection: "row",

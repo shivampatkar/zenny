@@ -1,3 +1,4 @@
+import { currentScope } from "@/features/ledgers/store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { areMerchantKeysCompatible } from "./parsers/kotak";
 
@@ -9,7 +10,7 @@ export interface MerchantRule {
   updated_at: string;
 }
 
-const STORAGE_KEY = "@zenny:merchant_rules";
+const storageKey = () => "@zenny:merchant_rules" + (currentScope().userId ? ":" + currentScope().userId : "");
 
 // Seed known popular merchants for instant out-of-the-box delight
 export const INITIAL_MERCHANT_RULES: MerchantRule[] = [
@@ -66,9 +67,10 @@ export const INITIAL_MERCHANT_RULES: MerchantRule[] = [
 
 export async function getLocalMerchantRules(): Promise<MerchantRule[]> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(storageKey());
+    if (!raw && currentScope().userId) return [];
     if (!raw) {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_MERCHANT_RULES));
+      await AsyncStorage.setItem(storageKey(), JSON.stringify(INITIAL_MERCHANT_RULES));
       return INITIAL_MERCHANT_RULES;
     }
     return JSON.parse(raw);
@@ -78,7 +80,7 @@ export async function getLocalMerchantRules(): Promise<MerchantRule[]> {
 }
 
 export async function saveLocalMerchantRules(rules: MerchantRule[]): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+  await AsyncStorage.setItem(storageKey(), JSON.stringify(rules));
 }
 
 /**

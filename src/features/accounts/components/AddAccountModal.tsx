@@ -63,13 +63,18 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ visible, onClo
 
     const paise = toPaise(openingBalance || "0");
 
-    await createAccountMutation.mutateAsync({
-      name: name.trim(),
-      type,
-      last4: last4.trim() || undefined,
-      opening_balance: paise,
-      include_in_spendable: includeInSpendable,
-    });
+    try {
+      await createAccountMutation.mutateAsync({
+        name: name.trim(),
+        type,
+        last4: last4.trim() || undefined,
+        opening_balance: paise,
+        include_in_spendable: includeInSpendable,
+      });
+    } catch {
+      setErrorMsg("Couldn’t save this account. Try again.");
+      return;
+    }
 
     // Reset and close
     setOpeningBalance("");

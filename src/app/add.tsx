@@ -11,8 +11,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useTheme, fonts } from "@/theme";
+import { useLedgerStore } from "@/features/ledgers/store";
+import { AddAccountModal } from "@/features/accounts/components/AddAccountModal";
 import { useAccounts } from "@/features/accounts/hooks";
-import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { useCategories } from "@/features/categories/hooks";
 import { Category, CategoryType } from "@/features/categories/types";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 import { CategoryPickerSheet } from "@/features/categories/components/CategoryPickerSheet";
@@ -29,6 +31,7 @@ import {
 } from "lucide-react-native";
 
 export default function QuickAddScreen() {
+  const categoryList = useCategories();
   const { colors } = useTheme();
   const { data: accounts = [] } = useAccounts();
   const params = useLocalSearchParams<{ type?: string }>();
@@ -38,12 +41,16 @@ export default function QuickAddScreen() {
   // Transaction Form State
   const [txType, setTxType] = useState<CategoryType | "transfer">(initialType);
   const [rawAmount, setRawAmount] = useState<string>("0");
-  const [selectedCategory, setSelectedCategory] = useState<Category>(
-    DEFAULT_CATEGORIES.find((c) => c.type === (initialType === "transfer" ? "expense" : initialType)) ??
-      DEFAULT_CATEGORIES[0]
-  );
+  const [pickedCategory, setSelectedCategory] = useState<Category>();
+  const selectedCategory = pickedCategory ?? categoryList.find(c => c.type === txType);
+  const { scope, ledgers } = useLedgerStore();
+  const bookName = ledgers.find(l => l.id === scope.ledgerId)?.name;
+  const [addingAccount, setAddingAccount] = useState(false);
+  const [destination, setDestination] = useState<string>();
+  const [saveError, setSaveError] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | undefined>();
-  const [selectedAccountId, setSelectedAccountId] = useState<string>(accounts[0]?.id || "cash");
+  const [pickedAccount, setSelectedAccountId] = useState<string>();
+  const selectedAccountId = accounts.find(a => a.id === pickedAccount)?.id ?? accounts[0]?.id;
   const [note, setNote] = useState<string>("");
 
   const createTxMutation = useCreateTransaction();
@@ -53,7 +60,7 @@ export default function QuickAddScreen() {
   const [categorySheetVisible, setCategorySheetVisible] = useState(false);
 
   // Available categories for current type
-  const activeCategories = DEFAULT_CATEGORIES.filter((c) =>
+  const activeCategories = categoryList.filter((c) =>
     txType === "transfer" ? c.type === "expense" : c.type === txType
   );
 
@@ -90,7 +97,7 @@ export default function QuickAddScreen() {
   const handleTypeChange = (newType: CategoryType | "transfer") => {
     Haptics.selectionAsync();
     setTxType(newType);
-    const newDefaults = DEFAULT_CATEGORIES.filter((c) =>
+    const newDefaults = categoryList.filter((c) =>
       newType === "transfer" ? c.type === "expense" : c.type === newType
     );
     if (newDefaults.length > 0) {
@@ -100,6 +107,9 @@ export default function QuickAddScreen() {
   };
 
   const handleSave = async () => {
+    if (createTxMutation.isPending) return;
+    setSaveError("");
+    if (!selectedAccountId) { setSaveError("Add an account to this book first."); return; }
     const num = parseFloat(rawAmount);
     if (isNaN(num) || num <= 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -108,17 +118,17 @@ export default function QuickAddScreen() {
 
     const amountPaise = toPaise(rawAmount);
     const isTransfer = txType === "transfer";
-    const otherAccount = accounts.find((a) => a.id !== selectedAccountId);
+    const otherAccount = accounts.find(a => a.id === destination && a.id !== selectedAccountId) ?? accounts.find(a => a.id !== selectedAccountId);
     const toAccountId = isTransfer ? (otherAccount?.id || null) : null;
 
     try {
-      const itemLabel = note.trim() || selectedCategory.name;
+      const itemLabel = note.trim() || selectedCategory?.name || txType;
       const tx = await createTxMutation.mutateAsync({
         account_id: selectedAccountId,
         to_account_id: toAccountId,
         type: txType,
         amount: amountPaise,
-        category_id: isTransfer ? null : selectedCategory.id,
+        category_id: isTransfer ? null : selectedCategory?.id,
         merchant: itemLabel,
         note: note.trim() || (selectedSubcategory ? selectedSubcategory : undefined),
       });
@@ -131,13 +141,13 @@ export default function QuickAddScreen() {
           ? `Recorded ${displayAmount} Income`
           : `Transferred ${displayAmount}`;
 
-      showToast(msg, () => {
+      showToast(msg + (scope.userId ? " · Synced" : " · Saved on device"), () => {
         deleteTxMutation.mutate(tx.id);
       });
 
       router.back();
     } catch (error) {
-      console.error("Failed to save transaction", error);
+      setSaveError(error instanceof Error ? error.message : "Couldn’t save. Check your connection and try again.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
@@ -153,7 +163,7 @@ export default function QuickAddScreen() {
             {txType === "expense" ? "Add Expense" : txType === "income" ? "Add Income" : "Record Transfer"}
           </Text>
           <Text style={[styles.headerSub, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-            Fast &lt;5s Entry
+            {bookName}
           </Text>
         </View>
 
@@ -270,8 +280,7 @@ export default function QuickAddScreen() {
           </View>
         </View>
 
-        {/* Category Selector Chips */}
-        <View style={styles.section}>
+        {txType !== "transfer" && <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
               CATEGORY
@@ -294,7 +303,7 @@ export default function QuickAddScreen() {
             contentContainerStyle={styles.categoryChipsScroll}
           >
             {activeCategories.slice(0, 5).map((cat) => {
-              const isSelected = selectedCategory.id === cat.id;
+              const isSelected = selectedCategory?.id === cat.id;
 
               return (
                 <TouchableOpacity
@@ -329,12 +338,12 @@ export default function QuickAddScreen() {
               );
             })}
           </ScrollView>
-        </View>
+        </View>}
 
         {/* Account Selector */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
-            ACCOUNT / BANK
+            {txType === "transfer" ? "FROM ACCOUNT" : "ACCOUNT"}
           </Text>
           <ScrollView
             horizontal
@@ -387,6 +396,23 @@ export default function QuickAddScreen() {
             })}
           </ScrollView>
         </View>
+
+        {txType === "transfer" && accounts.length > 1 && <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>TO ACCOUNT</Text>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {accounts.filter(a => a.id !== selectedAccountId).map((a, i, choices) => {
+              const selected = choices.some(c => c.id === destination) ? destination === a.id : i === 0;
+              return <TouchableOpacity key={a.id} accessibilityRole="button" accessibilityState={{ selected }}
+                onPress={() => setDestination(a.id)} style={[styles.accountChip, { borderColor: selected ? colors.primary : colors.border }]}>
+                <Text style={{ color: selected ? colors.primary : colors.text }}>{a.name}</Text>
+              </TouchableOpacity>;
+            })}
+          </View>
+        </View>}
+        {(!accounts.length || (txType === "transfer" && accounts.length < 2)) && <TouchableOpacity
+          accessibilityRole="button" style={{ paddingVertical: 12 }} onPress={() => setAddingAccount(true)}>
+          <Text style={{ color: colors.primary }}>{accounts.length ? "Add a second account to transfer" : "Add your first account"}</Text>
+        </TouchableOpacity>}
 
         {/* Optional Note / Merchant */}
         <View style={styles.section}>
@@ -483,7 +509,7 @@ export default function QuickAddScreen() {
           </View>
         </View>
 
-        {/* Save Button */}
+        {saveError ? <Text accessibilityRole="alert" style={{ color: colors.negative }}>{saveError}</Text> : null}
         <TouchableOpacity
           style={[
             styles.saveButton,
@@ -492,20 +518,22 @@ export default function QuickAddScreen() {
               shadowColor: colors.primary,
             },
           ]}
+          disabled={createTxMutation.isPending || !selectedAccountId || (txType === "transfer" && accounts.length < 2)}
           onPress={handleSave}
           activeOpacity={0.85}
         >
           <Check size={20} color={colors.onPrimary} strokeWidth={2.8} />
           <Text style={[styles.saveButtonText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
-            Save {formatMoney(amountPaise)}
+            {createTxMutation.isPending ? "Saving…" : "Save " + formatMoney(amountPaise)}
           </Text>
         </TouchableOpacity>
       </ScrollView>
 
+      <AddAccountModal visible={addingAccount} onClose={() => setAddingAccount(false)} />
       {/* Full Category Picker Bottom Sheet */}
       <CategoryPickerSheet
         visible={categorySheetVisible}
-        selectedCategoryId={selectedCategory.id}
+        selectedCategoryId={selectedCategory?.id}
         initialType={txType === "transfer" ? "expense" : txType}
         onSelectCategory={(cat, sub) => {
           setSelectedCategory(cat);

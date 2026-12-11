@@ -10,6 +10,7 @@ export interface Database {
   public: {
     Tables: {
       ledgers: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -33,6 +34,7 @@ export interface Database {
         };
       };
       accounts: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -71,6 +73,7 @@ export interface Database {
         };
       };
       categories: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -109,6 +112,7 @@ export interface Database {
         };
       };
       transactions: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -174,6 +178,7 @@ export interface Database {
         };
       };
       merchant_rules: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -200,6 +205,7 @@ export interface Database {
         };
       };
       reserves: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -244,6 +250,7 @@ export interface Database {
         };
       };
       reserve_payments: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -273,6 +280,7 @@ export interface Database {
         };
       };
       udhaar_entries: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -311,6 +319,7 @@ export interface Database {
         };
       };
       udhaar_settlements: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -337,6 +346,7 @@ export interface Database {
         };
       };
       recurring_flags: {
+        Relationships: [];
         Row: {
           id: string;
           user_id: string;
@@ -366,6 +376,7 @@ export interface Database {
         };
       };
       user_settings: {
+        Relationships: [];
         Row: {
           user_id: string;
           invest_nudge_amount: number;
@@ -388,6 +399,7 @@ export interface Database {
     };
     Views: {
       account_balances: {
+        Relationships: [];
         Row: {
           account_id: string;
           ledger_id: string;

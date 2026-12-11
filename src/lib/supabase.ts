@@ -1,5 +1,5 @@
 import "react-native-url-polyfill/auto";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
@@ -13,11 +13,13 @@ export const isSupabaseConfigured =
   supabasePublishableKey !== "placeholder-key" &&
   supabasePublishableKey !== "sb_publishable_your_key_here";
 
+const isStaticRender = Platform.OS === "web" && typeof window === "undefined";
+
 export const supabase = createClient<Database>(supabaseUrl, supabasePublishableKey, {
   auth: {
-    storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    storage: isStaticRender ? undefined : AsyncStorage,
+    autoRefreshToken: !isStaticRender,
+    persistSession: !isStaticRender,
     detectSessionInUrl: false,
   },
 });

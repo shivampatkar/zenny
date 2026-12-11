@@ -6,20 +6,24 @@ import {
 } from "./api";
 import { CreateTransactionInput, Transaction } from "./types";
 
+import { useLedgerScope } from '@/features/ledgers/store';
+
 export const TRANSACTIONS_QUERY_KEY = ["transactions"];
 
 export const useTransactions = () => {
+  const scope = useLedgerScope();
   return useQuery<Transaction[]>({
-    queryKey: TRANSACTIONS_QUERY_KEY,
-    queryFn: fetchTransactions,
+    queryKey: [...TRANSACTIONS_QUERY_KEY, scope],
+    queryFn: () => fetchTransactions(scope),
   });
 };
 
 export const useCreateTransaction = () => {
+  const scope = useLedgerScope();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: CreateTransactionInput) => createTransaction(input),
+    mutationFn: (input: CreateTransactionInput) => createTransaction(input, scope),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
@@ -28,10 +32,11 @@ export const useCreateTransaction = () => {
 };
 
 export const useDeleteTransaction = () => {
+  const scope = useLedgerScope();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => deleteTransaction(id),
+    mutationFn: (id: string) => deleteTransaction(id, scope),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });

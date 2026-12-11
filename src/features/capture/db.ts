@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { openCaptureDb } from "./openCaptureDb";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { RawCapture, ParseStatus } from "./types";
 
@@ -7,15 +7,12 @@ const FALLBACK_STORAGE_KEY = "@zenny:raw_captures";
 let sqliteDb: any = null;
 
 async function getDb() {
-  if (Platform.OS === "web") return null;
   if (sqliteDb) return sqliteDb;
 
   try {
-    // Dynamic import to avoid jest/web crash
-    const SQLite = await import("expo-sqlite");
-    if (SQLite && typeof SQLite.openDatabaseAsync === "function") {
-      sqliteDb = await SQLite.openDatabaseAsync("zenny_captures.db");
-      await sqliteDb.execAsync(`
+    const connection = await openCaptureDb();
+    if (connection) {
+      await connection.execAsync(`
         CREATE TABLE IF NOT EXISTS raw_captures (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           source TEXT NOT NULL,
@@ -30,7 +27,8 @@ async function getDb() {
         );
         CREATE INDEX IF NOT EXISTS raw_captures_status_idx ON raw_captures (parse_status, received_at);
       `);
-      return sqliteDb;
+      sqliteDb = connection;
+      return connection;
     }
   } catch (err) {
     // Fallback to AsyncStorage for testing / unsupported environment

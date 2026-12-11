@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { Pressable, Text, View, StyleSheet } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -16,12 +16,31 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { ThemeProvider, useTheme } from "@/theme";
 import { Toast } from "@/components/Toast";
+import { useSession } from "@/features/auth/useSession";
+import { useLedgerStore } from "@/features/ledgers/store";
 import { LockOverlay } from "@/features/security/LockOverlay";
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
+  const { loading, user } = useSession();
+  if (loading) return null;
+  return <BookNavigator key={user?.id ?? "local"} owner={user?.id ?? null} />;
+}
+
+function BookNavigator({ owner }: { owner: string | null }) {
   const { isDark, isReady, colors } = useTheme();
+
+  const [loaded, setLoaded] = React.useState<string | null | undefined>(undefined);
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, retry] = React.useReducer(n => n + 1, 0);
+  useEffect(() => {
+    let mounted = true;
+    useLedgerStore.getState().load(owner).then(() => {
+      if (mounted) setLoaded(owner);
+    }).catch(() => { if (mounted) setFailed(true); });
+    return () => { mounted = false; };
+  }, [owner, attempt]);
 
   // Keep the splash up until the saved theme is known, so there is no light/dark flash on launch.
   useEffect(() => {
@@ -34,10 +53,14 @@ function RootNavigator() {
     return null;
   }
 
+  if (loaded !== owner) return <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }}>
+    {failed && <Pressable accessibilityRole="button" onPress={() => { setFailed(false); retry(); }}><Text style={{ padding: 16, color: colors.text }}>Couldn’t load your books. Tap to retry.</Text></Pressable>}
+  </View>;
+
   return (
     <>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <Stack
+      <Stack key={owner ?? "local"}
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },

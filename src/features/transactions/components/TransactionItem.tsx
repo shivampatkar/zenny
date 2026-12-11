@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { useTheme, fonts } from "@/theme";
 import { Transaction } from "../types";
-import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { useCategories } from "@/features/categories/hooks";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 import { PressableScale } from "@/components/PressableScale";
 import { formatMoney } from "@/lib/money";
@@ -14,10 +14,11 @@ interface TransactionItemProps {
 }
 
 export const TransactionItem: React.FC<TransactionItemProps> = ({ transaction }) => {
+  const categoryList = useCategories();
   const { colors } = useTheme();
   const { data: accounts = [] } = useAccounts();
 
-  const category = DEFAULT_CATEGORIES.find((c) => c.id === transaction.category_id) || {
+  const category = categoryList.find((c) => c.id === transaction.category_id) || {
     id: "unknown",
     name: "General",
     icon: "CircleDollarSign",

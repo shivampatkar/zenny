@@ -20,7 +20,7 @@ import { Screen } from "@/components/Screen";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
 import { useTransactions } from "@/features/transactions/hooks";
-import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { useCategories } from "@/features/categories/hooks";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 import {
   CategorySpend,
@@ -41,6 +41,7 @@ const PERIOD_OPTIONS: { id: PeriodFilter; label: string }[] = [
 ];
 
 export default function InsightsScreen() {
+  const categoryList = useCategories();
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
   const { data: transactions = [], isLoading } = useTransactions();
@@ -59,7 +60,7 @@ export default function InsightsScreen() {
   const cashFlow = computeMonthlyCashFlow(transactions, targetMonthKey);
   const categoryBreakdown = computeCategoryBreakdown(
     transactions,
-    DEFAULT_CATEGORIES,
+    categoryList,
     targetMonthKey
   );
   const recurringSubscriptions = detectRecurringSubscriptions(transactions);

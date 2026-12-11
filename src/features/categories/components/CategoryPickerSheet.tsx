@@ -11,7 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useTheme, fonts } from "@/theme";
 import { Category, CategoryType } from "../types";
-import { DEFAULT_CATEGORIES } from "../data";
+import { useCategories } from "@/features/categories/hooks";
 import { CategoryIcon } from "./CategoryIcon";
 import { X, Check } from "lucide-react-native";
 
@@ -30,11 +30,12 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
   onSelectCategory,
   onClose,
 }) => {
+  const categoryList = useCategories();
   const { colors } = useTheme();
   const [activeType, setActiveType] = useState<CategoryType>(initialType);
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
 
-  const categories = DEFAULT_CATEGORIES.filter((c) => c.type === activeType);
+  const categories = categoryList.filter((c) => c.type === activeType);
 
   const handlePickCategory = (cat: Category) => {
     Haptics.selectionAsync();

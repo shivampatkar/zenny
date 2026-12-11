@@ -19,11 +19,6 @@ export const useSession = (): AuthState => {
       return;
     }
 
-    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      setSession(initialSession);
-      setLoading(false);
-    });
-
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, currentSession) => {
@@ -38,7 +33,8 @@ export const useSession = (): AuthState => {
 
   const signOut = async () => {
     if (isConfiguredSafe()) {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
     }
     setSession(null);
   };

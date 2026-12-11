@@ -21,7 +21,7 @@ import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme";
 import { Transaction } from "@/features/transactions/types";
 import { formatMoney } from "@/lib/money";
-import { DEFAULT_CATEGORIES } from "@/features/categories/data";
+import { useCategories } from "@/features/categories/hooks";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 
 interface PendingTransactionCardProps {
@@ -39,6 +39,7 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
   onPickCategory,
   accountName = "Kotak Bank",
 }) => {
+  const categoryList = useCategories();
   const { colors, fonts } = useTheme();
   const swipeableRef = useRef<Swipeable>(null);
 
@@ -46,7 +47,7 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
     transaction.sources.includes("sms") && transaction.sources.includes("app");
   const isSmsOnly = transaction.sources.includes("sms") && !isMerged;
 
-  const category = DEFAULT_CATEGORIES.find(
+  const category = categoryList.find(
     (c) => c.id === transaction.category_id
   );
 
