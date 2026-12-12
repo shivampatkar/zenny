@@ -50,8 +50,21 @@ export function usePendingTransactions() {
     return () => sub.remove();
   }, [queryClient]);
 
+  const refreshAfterApprove = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
+    queryClient.invalidateQueries({ queryKey: ALL_TRANSACTIONS_KEY });
+    queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
+  }, [queryClient]);
+
   const approveMutation = useMutation({
-    mutationFn: async ({ id, categoryId }: { id: string; categoryId?: string | null }) => {
+    mutationFn: async ({
+      id,
+      categoryId,
+    }: {
+      id: string;
+      categoryId?: string | null;
+      deferRefresh?: boolean;
+    }) => {
       const tx = query.data?.find((t) => t.id === id);
       const confirmed = await confirmPendingTransaction(id, categoryId);
 
@@ -64,11 +77,11 @@ export function usePendingTransactions() {
       }
       return confirmed;
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ALL_TRANSACTIONS_KEY });
-      queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
+      if (!variables.deferRefresh) {
+        refreshAfterApprove();
+      }
     },
   });
 
@@ -106,6 +119,7 @@ export function usePendingTransactions() {
     isRefetching: query.isRefetching,
     refetch: manualDrain,
     approvePending: approveMutation.mutateAsync,
+    refreshAfterApprove,
     isApproving: approveMutation.isPending,
     dismissPending: dismissMutation.mutateAsync,
     isDismissing: dismissMutation.isPending,

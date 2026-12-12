@@ -1,21 +1,32 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
-  View,
-  Text,
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated as RNAnimated,
   StyleSheet,
+  Text,
   TouchableOpacity,
-  Animated,
+  View,
 } from "react-native";
 import Swipeable from "react-native-gesture-handler/Swipeable";
+import Reanimated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import {
-  Check,
-  X,
-  Sparkles,
-  MessageSquare,
   Bell,
-  Landmark,
-  Tag,
+  Check,
   ChevronRight,
+  Landmark,
+  MessageSquare,
+  RotateCcw,
+  Sparkles,
+  Tag,
+  X,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme";
@@ -26,8 +37,9 @@ import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 
 interface PendingTransactionCardProps {
   transaction: Transaction;
-  onApprove: (id: string, categoryId?: string | null) => void;
-  onDismiss: (id: string) => void;
+  onApprove: (id: string, categoryId?: string | null) => Promise<unknown> | void;
+  onApprovedExit?: (id: string) => void;
+  onDismiss: (id: string) => Promise<unknown> | void;
   onPickCategory: (id: string) => void;
   accountName?: string;
 }
@@ -35,38 +47,103 @@ interface PendingTransactionCardProps {
 export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
   transaction,
   onApprove,
+  onApprovedExit,
   onDismiss,
   onPickCategory,
   accountName = "Kotak Bank",
 }) => {
   const categoryList = useCategories();
   const { colors, fonts } = useTheme();
+  const reduceMotion = useReducedMotion();
   const swipeableRef = useRef<Swipeable>(null);
+  const approvingLockRef = useRef(false);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const slideX = useSharedValue(0);
+  const opacity = useSharedValue(1);
+  const maxHeight = useSharedValue(280);
+  const bottomGap = useSharedValue(12);
+
+  const containerAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    maxHeight: maxHeight.get(),
+    marginBottom: bottomGap.get(),
+    transform: [{ translateX: slideX.get() }],
+    overflow: "hidden",
+  }));
 
   const isMerged =
     transaction.sources.includes("sms") && transaction.sources.includes("app");
   const isSmsOnly = transaction.sources.includes("sms") && !isMerged;
+  const category = categoryList.find((c) => c.id === transaction.category_id);
 
-  const category = categoryList.find(
-    (c) => c.id === transaction.category_id
-  );
+  const finishExit = () => {
+    onApprovedExit?.(transaction.id);
+  };
+
+  const triggerApprove = async () => {
+    if (approvingLockRef.current || isSaving) return;
+    approvingLockRef.current = true;
+    setIsSaving(true);
+    setErrorMsg(null);
+
+    try {
+      await onApprove(transaction.id, transaction.category_id);
+      if (reduceMotion) {
+        finishExit();
+        return;
+      }
+      const timing = { duration: 200, easing: Easing.out(Easing.cubic) };
+      slideX.set(withTiming(360, timing));
+      opacity.set(withTiming(0, timing));
+      bottomGap.set(withTiming(0, timing));
+      maxHeight.set(
+        withTiming(0, timing, (finished) => {
+          if (finished) {
+            runOnJS(finishExit)();
+          }
+        })
+      );
+    } catch {
+      approvingLockRef.current = false;
+      setIsSaving(false);
+      swipeableRef.current?.close();
+      const msg = "Couldn’t approve. Tap Retry.";
+      setErrorMsg(msg);
+      AccessibilityInfo.announceForAccessibility(msg);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  };
+
+  const handleDismiss = async () => {
+    if (approvingLockRef.current || isSaving) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await onDismiss(transaction.id);
+    } catch {
+      swipeableRef.current?.close();
+      setErrorMsg("Couldn’t dismiss. Try again.");
+    }
+  };
 
   const renderLeftActions = (
-    _progress: Animated.AnimatedInterpolation<number>,
-    dragX: Animated.AnimatedInterpolation<number>
+    _progress: RNAnimated.AnimatedInterpolation<number>,
+    dragX: RNAnimated.AnimatedInterpolation<number>
   ) => {
     const scale = dragX.interpolate({
       inputRange: [0, 80],
-      outputRange: [0.5, 1.1],
+      outputRange: [0.6, 1.08],
       extrapolate: "clamp",
     });
 
     return (
-      <View style={[styles.leftSwipeAction, { backgroundColor: colors.positive }]}>
-        <Animated.View style={{ transform: [{ scale }] }}>
-          <Check size={28} color="#FFFFFF" strokeWidth={2.8} />
-        </Animated.View>
-        <Text style={[styles.swipeActionText, { fontFamily: fonts.bold }]}>
+      <View style={[styles.leftSwipeAction, { backgroundColor: colors.primary }]}>
+        <RNAnimated.View style={{ transform: [{ scale }] }}>
+          <Check size={24} color={colors.onPrimary} strokeWidth={2.8} />
+        </RNAnimated.View>
+        <Text style={[styles.swipeActionText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
           Approve
         </Text>
       </View>
@@ -74,21 +151,21 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
   };
 
   const renderRightActions = (
-    _progress: Animated.AnimatedInterpolation<number>,
-    dragX: Animated.AnimatedInterpolation<number>
+    _progress: RNAnimated.AnimatedInterpolation<number>,
+    dragX: RNAnimated.AnimatedInterpolation<number>
   ) => {
     const scale = dragX.interpolate({
       inputRange: [-80, 0],
-      outputRange: [1.1, 0.5],
+      outputRange: [1.08, 0.6],
       extrapolate: "clamp",
     });
 
     return (
       <View style={[styles.rightSwipeAction, { backgroundColor: colors.negative }]}>
-        <Animated.View style={{ transform: [{ scale }] }}>
-          <X size={28} color="#FFFFFF" strokeWidth={2.8} />
-        </Animated.View>
-        <Text style={[styles.swipeActionText, { fontFamily: fonts.bold }]}>
+        <RNAnimated.View style={{ transform: [{ scale }] }}>
+          <X size={24} color="#FFFFFF" strokeWidth={2.8} />
+        </RNAnimated.View>
+        <Text style={[styles.swipeActionText, { color: "#FFFFFF", fontFamily: fonts.bold }]}>
           Dismiss
         </Text>
       </View>
@@ -97,215 +174,213 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
 
   const handleSwipeOpen = (direction: "left" | "right") => {
     if (direction === "left") {
-      // Swiped right (revealed left actions -> Approve)
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onApprove(transaction.id, transaction.category_id);
+      void triggerApprove();
     } else {
-      // Swiped left (revealed right actions -> Dismiss)
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      onDismiss(transaction.id);
+      void handleDismiss();
     }
   };
 
   return (
-    <Swipeable
-      ref={swipeableRef}
-      friction={2}
-      leftThreshold={50}
-      rightThreshold={50}
-      renderLeftActions={renderLeftActions}
-      renderRightActions={renderRightActions}
-      onSwipeableOpen={handleSwipeOpen}
-      containerStyle={styles.swipeContainer}
-    >
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-          },
-        ]}
+    <Reanimated.View style={[styles.outerWrap, containerAnimatedStyle]}>
+      <Swipeable
+        ref={swipeableRef}
+        enabled={!isSaving}
+        friction={2}
+        leftThreshold={50}
+        rightThreshold={50}
+        renderLeftActions={renderLeftActions}
+        renderRightActions={renderRightActions}
+        onSwipeableOpen={handleSwipeOpen}
+        containerStyle={styles.swipeContainer}
       >
-        {/* Top Row: Merchant & Source Pill */}
-        <View style={styles.headerRow}>
-          <View style={styles.merchantInfo}>
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.merchantText,
-                { color: colors.text, fontFamily: fonts.semibold },
-              ]}
-            >
-              {transaction.merchant || "Unknown Merchant"}
-            </Text>
-            <View style={styles.accountRow}>
-              <Landmark size={12} color={colors.textSecondary} />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: errorMsg ? colors.negative + "55" : colors.border,
+            },
+          ]}
+        >
+          {/* Merchant & Amount First */}
+          <View style={styles.topRow}>
+            <View style={styles.merchantCol}>
+              <Text
+                numberOfLines={1}
+                style={[styles.merchantText, { color: colors.text, fontFamily: fonts.bold }]}
+              >
+                {transaction.merchant || "Unknown Merchant"}
+              </Text>
+              <View style={styles.accountRow}>
+                <Landmark size={12} color={colors.textSecondary} />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.accountText, { color: colors.textSecondary, fontFamily: fonts.medium }]}
+                >
+                  {accountName}
+                  {transaction.upi_ref ? ` · UPI ${transaction.upi_ref}` : ""}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.amountCol}>
               <Text
                 style={[
-                  styles.accountText,
-                  { color: colors.textSecondary, fontFamily: fonts.regular },
+                  styles.amountText,
+                  { color: colors.text, fontFamily: fonts.extrabold, fontVariant: ["tabular-nums"] },
                 ]}
               >
-                {accountName}
+                −{formatMoney(transaction.amount)}
               </Text>
-              {transaction.upi_ref ? (
-                <>
-                  <Text style={{ color: colors.border }}>•</Text>
-                  <Text
-                    style={[
-                      styles.upiText,
-                      { color: colors.textSecondary, fontFamily: fonts.regular },
-                    ]}
-                  >
-                    UPI: {transaction.upi_ref}
+              {isMerged ? (
+                <View
+                  style={[
+                    styles.sourceBadge,
+                    { backgroundColor: colors.positive + "18", borderColor: colors.positive + "44" },
+                  ]}
+                >
+                  <Sparkles size={10} color={colors.positive} />
+                  <Text style={[styles.sourceBadgeText, { color: colors.positive, fontFamily: fonts.bold }]}>
+                    Merged
                   </Text>
-                </>
-              ) : null}
+                </View>
+              ) : isSmsOnly ? (
+                <View
+                  style={[
+                    styles.sourceBadge,
+                    { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                  ]}
+                >
+                  <MessageSquare size={10} color={colors.textSecondary} />
+                  <Text style={[styles.sourceBadgeText, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+                    SMS
+                  </Text>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.sourceBadge,
+                    { backgroundColor: colors.primary + "18", borderColor: colors.primary + "40" },
+                  ]}
+                >
+                  <Bell size={10} color={colors.primary} />
+                  <Text style={[styles.sourceBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                    Kotak811
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
-          {/* Source Badge */}
-          {isMerged ? (
-            <View
-              style={[
-                styles.sourceBadge,
-                { backgroundColor: colors.positive + "1A", borderColor: colors.positive + "40" },
-              ]}
-            >
-              <Sparkles size={11} color={colors.positive} />
-              <Text
-                style={[
-                  styles.sourceBadgeText,
-                  { color: colors.positive, fontFamily: fonts.semibold },
-                ]}
-              >
-                Merged
-              </Text>
-            </View>
-          ) : isSmsOnly ? (
-            <View
-              style={[
-                styles.sourceBadge,
-                { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
-              ]}
-            >
-              <MessageSquare size={11} color={colors.textSecondary} />
-              <Text
-                style={[
-                  styles.sourceBadgeText,
-                  { color: colors.textSecondary, fontFamily: fonts.medium },
-                ]}
-              >
-                SMS
-              </Text>
-            </View>
-          ) : (
-            <View
-              style={[
-                styles.sourceBadge,
-                { backgroundColor: colors.primary + "1A", borderColor: colors.primary + "40" },
-              ]}
-            >
-              <Bell size={11} color={colors.primary} />
-              <Text
-                style={[
-                  styles.sourceBadgeText,
-                  { color: colors.primary, fontFamily: fonts.medium },
-                ]}
-              >
-                Kotak811
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Middle: Amount & Category Suggestion */}
-        <View style={styles.amountCategoryRow}>
-          <Text
-            style={[
-              styles.amountText,
-              { color: colors.text, fontFamily: fonts.bold },
-            ]}
-          >
-            {formatMoney(transaction.amount)}
-          </Text>
-
-          {/* Interactive Category Selector Chip */}
+          {/* Proposed Category Beneath Merchant & Amount */}
           <TouchableOpacity
-            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Proposed category: ${category ? category.name : "Select category"}. Tap to change`}
+            activeOpacity={0.75}
+            disabled={isSaving}
             onPress={() => onPickCategory(transaction.id)}
             style={[
               styles.categoryChip,
               {
-                backgroundColor: category ? colors.surfaceElevated : colors.primary + "15",
-                borderColor: category ? colors.border : colors.primary + "40",
+                backgroundColor: colors.surfaceElevated,
+                borderColor: category ? colors.border : colors.primary + "44",
               },
             ]}
           >
             {category ? (
-              <CategoryIcon name={category.icon} color={category.color} size={22} iconSize={12} />
+              <CategoryIcon name={category.icon} color={category.color} size={24} iconSize={13} />
             ) : (
-              <Tag size={13} color={colors.primary} />
+              <Tag size={14} color={colors.primary} />
             )}
             <Text
+              numberOfLines={1}
               style={[
                 styles.categoryChipText,
                 {
                   color: category ? colors.text : colors.primary,
-                  fontFamily: fonts.medium,
+                  fontFamily: fonts.semibold,
                 },
               ]}
             >
-              {category ? category.name : "Select category"}
+              {category ? category.name : "Choose category"}
             </Text>
             <ChevronRight size={14} color={colors.textSecondary} />
           </TouchableOpacity>
-        </View>
 
-        {/* Action Buttons Row (For 1-tap tap accessibility) */}
-        <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => onDismiss(transaction.id)}
-            style={[styles.dismissBtn, { borderColor: colors.border }]}
-          >
-            <X size={15} color={colors.textSecondary} />
-            <Text
+          {/* Inline Retry Error Banner */}
+          {errorMsg ? (
+            <View
+              accessibilityRole="alert"
               style={[
-                styles.dismissBtnText,
-                { color: colors.textSecondary, fontFamily: fonts.medium },
+                styles.errorRow,
+                { backgroundColor: colors.negative + "14", borderColor: colors.negative + "40" },
               ]}
             >
-              Ignore
-            </Text>
-          </TouchableOpacity>
+              <Text style={[styles.errorText, { color: colors.negative, fontFamily: fonts.medium }]}>
+                {errorMsg}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Retry approval"
+                onPress={() => void triggerApprove()}
+                style={styles.retryLink}
+              >
+                <RotateCcw size={13} color={colors.negative} />
+                <Text style={[styles.retryText, { color: colors.negative, fontFamily: fonts.bold }]}>
+                  Retry
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => onApprove(transaction.id, transaction.category_id)}
-            style={[styles.approveBtn, { backgroundColor: colors.positive }]}
-          >
-            <Check size={16} color="#FFFFFF" strokeWidth={2.6} />
-            <Text
+          {/* Accessible Dismiss & Approve Controls */}
+          <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Dismiss ${transaction.merchant || "transaction"}`}
+              activeOpacity={0.75}
+              disabled={isSaving}
+              onPress={() => void handleDismiss()}
+              style={[styles.dismissBtn, { borderColor: colors.border }]}
+            >
+              <X size={15} color={colors.textSecondary} />
+              <Text style={[styles.dismissBtnText, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+                Dismiss
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Approve ${transaction.merchant || "transaction"}`}
+              activeOpacity={0.85}
+              disabled={isSaving}
+              onPress={() => void triggerApprove()}
               style={[
-                styles.approveBtnText,
-                { fontFamily: fonts.semibold },
+                styles.approveBtn,
+                { backgroundColor: colors.primary, opacity: isSaving ? 0.7 : 1 },
               ]}
             >
-              Approve
-            </Text>
-          </TouchableOpacity>
+              {isSaving ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Check size={16} color={colors.onPrimary} strokeWidth={2.6} />
+              )}
+              <Text style={[styles.approveBtnText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
+                {isSaving ? "Approving…" : "Approve"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
-    </Swipeable>
+      </Swipeable>
+    </Reanimated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  swipeContainer: {
+  outerWrap: {
     marginHorizontal: 16,
-    marginBottom: 12,
+  },
+  swipeContainer: {
     borderRadius: 20,
     overflow: "hidden",
   },
@@ -313,66 +388,87 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 16,
+    gap: 12,
   },
-  headerRow: {
+  topRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
     justifyContent: "space-between",
-    marginBottom: 12,
+    alignItems: "flex-start",
+    gap: 12,
   },
-  merchantInfo: {
+  merchantCol: {
     flex: 1,
-    marginRight: 10,
+    minWidth: 0,
+    gap: 4,
   },
   merchantText: {
-    fontSize: 17,
-    letterSpacing: -0.3,
+    fontSize: 16,
   },
   accountRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    marginTop: 4,
   },
   accountText: {
     fontSize: 12,
+    flexShrink: 1,
   },
-  upiText: {
-    fontSize: 11,
+  amountCol: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
+  amountText: {
+    fontSize: 19,
   },
   sourceBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   sourceBadgeText: {
-    fontSize: 11,
-  },
-  amountCategoryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  amountText: {
-    fontSize: 22,
-    letterSpacing: -0.5,
+    fontSize: 10,
   },
   categoryChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    alignSelf: "flex-start",
+    gap: 8,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 16,
+    minHeight: 38,
+    borderRadius: 12,
     borderWidth: 1,
   },
   categoryChipText: {
-    fontSize: 12.5,
+    fontSize: 13,
+    maxWidth: 180,
+  },
+  errorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+  },
+  errorText: {
+    fontSize: 12,
+    flex: 1,
+  },
+  retryLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 32,
+    paddingHorizontal: 6,
+  },
+  retryText: {
+    fontSize: 12,
   },
   actionsRow: {
     flexDirection: "row",
@@ -385,10 +481,10 @@ const styles = StyleSheet.create({
   dismissBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 14,
+    minHeight: 44,
+    borderRadius: 12,
     borderWidth: 1,
   },
   dismissBtnText: {
@@ -397,13 +493,12 @@ const styles = StyleSheet.create({
   approveBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 6,
     paddingHorizontal: 18,
-    paddingVertical: 7,
-    borderRadius: 14,
+    minHeight: 44,
+    borderRadius: 12,
   },
   approveBtnText: {
-    color: "#FFFFFF",
     fontSize: 13,
   },
   leftSwipeAction: {
@@ -424,7 +519,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   swipeActionText: {
-    color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 14,
   },
 });

@@ -33,6 +33,7 @@ export default function InboxScreen() {
     isRefetching,
     refetch,
     approvePending,
+    refreshAfterApprove,
     dismissPending,
     updateCategory,
   } = usePendingTransactions();
@@ -96,7 +97,10 @@ export default function InboxScreen() {
         renderItem={({ item }) => (
           <PendingTransactionCard
             transaction={item}
-            onApprove={(id, catId) => approvePending({ id, categoryId: catId })}
+            onApprove={(id, catId) =>
+              approvePending({ id, categoryId: catId, deferRefresh: true })
+            }
+            onApprovedExit={() => refreshAfterApprove()}
             onDismiss={(id) => dismissPending(id)}
             onPickCategory={handlePickCategory}
           />
