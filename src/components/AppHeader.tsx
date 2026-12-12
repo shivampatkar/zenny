@@ -63,7 +63,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ scrollY, left, right, titl
         ]}
       />
       <View style={styles.row} pointerEvents="box-none">
-        <View style={styles.side}>{left}</View>
+        <View style={[styles.side, styles.sideLeft]}>{left}</View>
         <View style={[styles.side, styles.sideRight]}>{right}</View>
       </View>
       {title ? (
@@ -91,13 +91,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
+    gap: 12,
   },
   side: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
+  sideLeft: {
+    flex: 1,
+    flexShrink: 1,
+  },
   sideRight: {
+    flexShrink: 0,
     justifyContent: "flex-end",
   },
   titleWrap: {

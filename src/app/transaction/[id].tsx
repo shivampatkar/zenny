@@ -25,7 +25,9 @@ import {
   Wallet,
   Tag,
   CheckCircle2,
+  Clock,
   FileText,
+  ArrowLeftRight,
 } from "lucide-react-native";
 
 export default function TransactionDetailScreen() {
@@ -64,18 +66,27 @@ export default function TransactionDetailScreen() {
   };
 
   const account = accounts.find((a) => a.id === transaction.account_id);
+  const toAccount = transaction.to_account_id
+    ? accounts.find((a) => a.id === transaction.to_account_id)
+    : undefined;
   const accountLabel = account ? (account.last4 ? `${account.name} ••${account.last4}` : account.name) : "Account";
+  const toAccountLabel = toAccount ? (toAccount.last4 ? `${toAccount.name} ••${toAccount.last4}` : toAccount.name) : null;
 
   const isExpense = transaction.type === "expense";
   const isIncome = transaction.type === "income";
+  const isTransfer = transaction.type === "transfer";
+  const isPending = transaction.status === "pending";
 
   const amountColor = isIncome
     ? colors.positive
-    : isExpense
-    ? colors.negative
-    : colors.info;
+    : isTransfer
+    ? colors.info
+    : colors.text;
 
   const prefix = isIncome ? "+" : isExpense ? "−" : "";
+  const sourceLabel = transaction.sources?.some((s) => s === "sms" || s === "app")
+    ? "Auto-captured record"
+    : "Manual record";
 
   const formattedDate = new Date(transaction.occurred_at).toLocaleDateString("en-IN", {
     weekday: "short",
@@ -119,7 +130,7 @@ export default function TransactionDetailScreen() {
             Transaction Details
           </Text>
           <Text style={[styles.subTitle, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-            Manual record
+            {sourceLabel}
           </Text>
         </View>
 
@@ -146,16 +157,20 @@ export default function TransactionDetailScreen() {
 
         {/* Metadata Breakdown */}
         <View style={[styles.metaCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {/* Category */}
+          {/* Category or Transfer Type */}
           <View style={styles.metaRow}>
             <View style={styles.metaLeft}>
-              <Tag size={16} color={colors.textSecondary} />
+              {isTransfer ? (
+                <ArrowLeftRight size={16} color={colors.textSecondary} />
+              ) : (
+                <Tag size={16} color={colors.textSecondary} />
+              )}
               <Text style={[styles.metaLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                Category
+                {isTransfer ? "Type" : "Category"}
               </Text>
             </View>
             <Text style={[styles.metaValue, { color: colors.text, fontFamily: fonts.semibold }]}>
-              {category.name}
+              {isTransfer ? "Transfer" : category.name}
             </Text>
           </View>
 
@@ -170,13 +185,30 @@ export default function TransactionDetailScreen() {
                 <Wallet size={16} color={colors.textSecondary} />
               )}
               <Text style={[styles.metaLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                Account
+                {isTransfer ? "From Account" : "Account"}
               </Text>
             </View>
             <Text style={[styles.metaValue, { color: colors.text, fontFamily: fonts.semibold }]}>
               {accountLabel}
             </Text>
           </View>
+
+          {toAccountLabel ? (
+            <>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              <View style={styles.metaRow}>
+                <View style={styles.metaLeft}>
+                  <Landmark size={16} color={colors.textSecondary} />
+                  <Text style={[styles.metaLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+                    To Account
+                  </Text>
+                </View>
+                <Text style={[styles.metaValue, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  {toAccountLabel}
+                </Text>
+              </View>
+            </>
+          ) : null}
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -198,13 +230,22 @@ export default function TransactionDetailScreen() {
           {/* Status */}
           <View style={styles.metaRow}>
             <View style={styles.metaLeft}>
-              <CheckCircle2 size={16} color={colors.positive} />
+              {isPending ? (
+                <Clock size={16} color={colors.warning} />
+              ) : (
+                <CheckCircle2 size={16} color={colors.positive} />
+              )}
               <Text style={[styles.metaLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
                 Status
               </Text>
             </View>
-            <Text style={[styles.metaValue, { color: colors.positive, fontFamily: fonts.semibold }]}>
-              Confirmed
+            <Text
+              style={[
+                styles.metaValue,
+                { color: isPending ? colors.warning : colors.positive, fontFamily: fonts.semibold },
+              ]}
+            >
+              {isPending ? "Pending" : "Confirmed"}
             </Text>
           </View>
 

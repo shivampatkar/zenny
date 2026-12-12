@@ -5,6 +5,8 @@ import * as Haptics from "expo-haptics";
 
 interface PressableScaleProps extends Omit<PressableProps, "style" | "children"> {
   children: React.ReactNode;
+  /** Style applied to the outer Pressable wrapper (e.g. flex: 1). */
+  containerStyle?: StyleProp<ViewStyle>;
   /** Style applied to the animated wrapper (layout, background, radius...). */
   style?: StyleProp<ViewStyle>;
   /** Scale while pressed. */
@@ -20,6 +22,7 @@ const SPRING = { damping: 18, stiffness: 320, mass: 0.6 } as const;
  */
 export const PressableScale: React.FC<PressableScaleProps> = ({
   children,
+  containerStyle,
   style,
   pressedScale = 0.96,
   haptic = false,
@@ -38,6 +41,7 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
   return (
     <Pressable
       accessibilityRole="button"
+      style={containerStyle}
       {...rest}
       onPressIn={(e: GestureResponderEvent) => {
         if (!reduceMotion) scale.set(withSpring(pressedScale, SPRING));

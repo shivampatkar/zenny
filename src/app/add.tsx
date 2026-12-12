@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  AccessibilityInfo,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
@@ -109,9 +110,17 @@ export default function QuickAddScreen() {
   const handleSave = async () => {
     if (createTxMutation.isPending) return;
     setSaveError("");
-    if (!selectedAccountId) { setSaveError("Add an account to this book first."); return; }
+    if (!selectedAccountId) {
+      const msg = "Add an account to this book first.";
+      setSaveError(msg);
+      AccessibilityInfo.announceForAccessibility(msg);
+      return;
+    }
     const num = parseFloat(rawAmount);
     if (isNaN(num) || num <= 0) {
+      const msg = "Enter an amount greater than ₹0.";
+      setSaveError(msg);
+      AccessibilityInfo.announceForAccessibility(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
@@ -147,7 +156,9 @@ export default function QuickAddScreen() {
 
       router.back();
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Couldn’t save. Check your connection and try again.");
+      const msg = error instanceof Error ? error.message : "Couldn’t save. Check your connection and try again.";
+      setSaveError(msg);
+      AccessibilityInfo.announceForAccessibility(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
@@ -158,16 +169,20 @@ export default function QuickAddScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <View>
+        <View style={styles.headerTitleWrap}>
           <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts.bold }]}>
             {txType === "expense" ? "Add Expense" : txType === "income" ? "Add Income" : "Record Transfer"}
           </Text>
-          <Text style={[styles.headerSub, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-            {bookName}
-          </Text>
+          <View style={[styles.bookBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <Text style={[styles.headerSub, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+              Book: {bookName || "My money"}
+            </Text>
+          </View>
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Close"
           style={[styles.closeBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.back()}
           activeOpacity={0.7}
@@ -191,7 +206,7 @@ export default function QuickAddScreen() {
               style={[
                 styles.typeTabText,
                 {
-                  color: txType === "expense" ? colors.negative : colors.textSecondary,
+                  color: txType === "expense" ? colors.text : colors.textSecondary,
                   fontFamily: txType === "expense" ? fonts.bold : fonts.medium,
                 },
               ]}
@@ -255,7 +270,7 @@ export default function QuickAddScreen() {
                 {
                   color:
                     txType === "expense"
-                      ? colors.negative
+                      ? colors.text
                       : txType === "income"
                       ? colors.positive
                       : colors.info,
@@ -509,7 +524,15 @@ export default function QuickAddScreen() {
           </View>
         </View>
 
-        {saveError ? <Text accessibilityRole="alert" style={{ color: colors.negative }}>{saveError}</Text> : null}
+        {saveError ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            style={[styles.errorText, { color: colors.negative, fontFamily: fonts.medium }]}
+          >
+            {saveError}
+          </Text>
+        ) : null}
         <TouchableOpacity
           style={[
             styles.saveButton,
@@ -561,9 +584,24 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
   },
+  headerTitleWrap: {
+    flex: 1,
+    flexShrink: 1,
+    paddingRight: 12,
+    gap: 4,
+  },
+  bookBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   headerSub: {
     fontSize: 12,
-    marginTop: 1,
+  },
+  errorText: {
+    fontSize: 13,
   },
   closeBtn: {
     width: 36,

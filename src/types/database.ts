@@ -396,6 +396,39 @@ export interface Database {
           updated_at?: string;
         };
       };
+      category_budgets: {
+        Relationships: [];
+        Row: {
+          id: string;
+          user_id: string;
+          ledger_id: string;
+          category_id: string;
+          month: string;
+          limit_amount: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          ledger_id: string;
+          category_id: string;
+          month: string;
+          limit_amount: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          ledger_id?: string;
+          category_id?: string;
+          month?: string;
+          limit_amount?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
     };
     Views: {
       account_balances: {

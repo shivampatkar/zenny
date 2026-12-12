@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Account } from "@/features/accounts/types";
+import type { CategoryBudget } from "@/features/budgets/types";
 import type { Transaction } from "@/features/transactions/types";
 import type { LedgerScope } from "./store";
 
@@ -89,15 +90,26 @@ const SEED_TRANSACTIONS: Transaction[] = [
   },
 ];
 
-interface LocalBook { accounts: Account[]; transactions: Transaction[] }
+interface LocalBook {
+  accounts: Account[];
+  transactions: Transaction[];
+  budgets?: CategoryBudget[];
+}
 function key(scope: LedgerScope) {
   if (scope.userId) throw new Error("Cloud books must use the signed-in account.");
   return "@zenny:book:v1:" + scope.ledgerId;
 }
 export async function readBook(scope: LedgerScope): Promise<LocalBook> {
   const raw = await AsyncStorage.getItem(key(scope));
-  if (raw) return JSON.parse(raw);
-  if (scope.ledgerId !== "default-ledger") return { accounts: [], transactions: [] };
+  if (raw) {
+    const parsed = JSON.parse(raw) as LocalBook;
+    return {
+      accounts: parsed.accounts ?? [],
+      transactions: parsed.transactions ?? [],
+      budgets: parsed.budgets ?? [],
+    };
+  }
+  if (scope.ledgerId !== "default-ledger") return { accounts: [], transactions: [], budgets: [] };
   const [oldAccounts, oldTransactions] = await Promise.all([
     AsyncStorage.getItem("@zenny:local_accounts"), AsyncStorage.getItem("@zenny:local_transactions"),
   ]);
@@ -108,6 +120,7 @@ export async function readBook(scope: LedgerScope): Promise<LocalBook> {
     accounts: localAccounts.map(a => ({ ...a })),
     transactions: transactions.filter(t => t.user_id === "local-user" && t.ledger_id === scope.ledgerId
       && localAccounts.some(a => a.id === t.account_id)).map(t => ({ ...t })),
+    budgets: [],
   };
 }
 let writer: Promise<unknown> = Promise.resolve();

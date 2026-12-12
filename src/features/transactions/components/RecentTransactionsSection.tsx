@@ -2,42 +2,28 @@ import React, { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useTheme, fonts } from "@/theme";
 import { useTransactions } from "../hooks";
-import { Transaction, DateGroupedTransactions } from "../types";
+import { getRecentGroupedTransactions } from "../filters";
 import { TransactionItem } from "./TransactionItem";
 import { Skeleton } from "@/components/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
-import { formatRelativeDate } from "@/lib/dates";
 import { router } from "expo-router";
-import { Receipt } from "lucide-react-native";
+import { ChevronRight, Receipt } from "lucide-react-native";
 
 export const RecentTransactionsSection: React.FC = () => {
   const { colors } = useTheme();
   const { data: transactions = [], isLoading, isError, refetch } = useTransactions();
 
-  // Group transactions by calendar day
-  const grouped = useMemo<DateGroupedTransactions[]>(() => {
-    const groups: Record<string, Transaction[]> = {};
-
-    transactions.forEach((tx) => {
-      const label = formatRelativeDate(tx.occurred_at);
-      if (!groups[label]) {
-        groups[label] = [];
-      }
-      groups[label].push(tx);
-    });
-
-    return Object.entries(groups).map(([dateLabel, items]) => ({
-      dateLabel,
-      dateKey: dateLabel,
-      transactions: items,
-    }));
-  }, [transactions]);
+  // Show the 5 newest entries for the active book, preserving day grouping
+  const grouped = useMemo(
+    () => getRecentGroupedTransactions(transactions, 5),
+    [transactions]
+  );
 
   if (isLoading) {
     return (
       <View style={styles.container}>
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-          Recent Activity
+          Recent activity
         </Text>
         <View style={styles.skeletonList}>
           <Skeleton height={68} borderRadius={18} />
@@ -48,20 +34,44 @@ export const RecentTransactionsSection: React.FC = () => {
     );
   }
 
-  if (isError) return <Pressable accessibilityRole="button" onPress={() => void refetch()}><Text style={{ color: colors.primary }}>Activity unavailable · Retry</Text></Pressable>;
+  if (isError) {
+    return (
+      <View style={styles.container}>
+        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+          Recent activity
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Activity unavailable, Retry"
+          onPress={() => void refetch()}
+          style={[styles.errorCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <Text style={[styles.errorText, { color: colors.primary, fontFamily: fonts.semibold }]}>
+            Activity unavailable · Retry
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   if (transactions.length === 0) {
     return (
       <View style={styles.container}>
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-          Recent Activity
+          Recent activity
         </Text>
         <EmptyState
           Icon={Receipt}
           title="No transactions yet"
           body="Expenses and income recorded in this book will appear here."
         />
-        <Pressable accessibilityRole="button" onPress={() => router.push("/add")} style={{ alignSelf: "center", padding: 14 }}><Text style={{ color: colors.primary, fontFamily: fonts.bold }}>Add your first expense</Text></Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/add")}
+          style={styles.emptyCta}
+        >
+          <Text style={{ color: colors.primary, fontFamily: fonts.bold }}>Add your first expense</Text>
+        </Pressable>
       </View>
     );
   }
@@ -70,11 +80,20 @@ export const RecentTransactionsSection: React.FC = () => {
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-          Recent Activity
+          Recent activity
         </Text>
-        <Text style={[styles.txCount, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-          {transactions.length} total
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View all transactions"
+          onPress={() => router.push("/transactions" as any)}
+          hitSlop={8}
+          style={styles.viewAllBtn}
+        >
+          <Text style={[styles.viewAllText, { color: colors.primary, fontFamily: fonts.bold }]}>
+            View all
+          </Text>
+          <ChevronRight size={15} color={colors.primary} />
+        </Pressable>
       </View>
 
       <View style={styles.list}>
@@ -105,10 +124,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 20,
   },
-  txCount: {
-    fontSize: 12,
+  viewAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    minHeight: 44,
+    paddingHorizontal: 6,
+  },
+  viewAllText: {
+    fontSize: 13,
+  },
+  errorCard: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  errorText: {
+    fontSize: 14,
+  },
+  emptyCta: {
+    alignSelf: "center",
+    minHeight: 44,
+    paddingHorizontal: 16,
+    justifyContent: "center",
   },
   skeletonList: {
     gap: 10,

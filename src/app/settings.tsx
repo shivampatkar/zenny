@@ -21,7 +21,9 @@ import { useAppLock } from "@/features/security/useAppLock";
 import { useCategories } from "@/features/categories/hooks";
 import { shareTransactionsCsv } from "@/features/export/csv";
 import { useUpiSettings } from "@/features/profile/useUpiSettings";
+import { requestBudgetWalkthroughReplay } from "@/features/home/components/BudgetWalkthrough";
 import {
+  BookOpen,
   Check,
   ChevronRight,
   Download,
@@ -399,6 +401,40 @@ export default function SettingsScreen() {
                 </Text>
                 <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
                   View raw Kotak SMS, notifications & parser logs
+                </Text>
+              </View>
+              <ChevronRight size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Section: Help & Practice */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+            HELP & PRACTICE
+          </Text>
+
+          <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Replay budget walkthrough"
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.selectionAsync();
+                requestBudgetWalkthroughReplay();
+                router.back();
+              }}
+              style={styles.simpleRow}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.primary + "1A" }]}>
+                <BookOpen size={18} color={colors.primary} />
+              </View>
+              <View style={styles.themeInfo}>
+                <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                  Replay budget walkthrough
+                </Text>
+                <Text style={[styles.themeDesc, { color: colors.textSecondary }]}>
+                  Step through the 4-part practice budget on Home
                 </Text>
               </View>
               <ChevronRight size={18} color={colors.textSecondary} />

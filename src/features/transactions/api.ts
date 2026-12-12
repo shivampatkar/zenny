@@ -8,13 +8,40 @@ import type { Transaction, CreateTransactionInput } from "./types";
 
 type Row = Database["public"]["Tables"]["transactions"]["Row"];
 const fromCloud = (row: Row): Transaction => ({ ...row, amount: Math.round(row.amount * 100) });
+const CLOUD_PAGE_SIZE = 1000;
+
 export async function fetchTransactions(scope = currentScope()): Promise<Transaction[]> {
   if (!scope.userId) {
-    return (await readBook(scope)).transactions.sort((a,b) => b.occurred_at.localeCompare(a.occurred_at));
+    return (await readBook(scope)).transactions.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   }
-  const { data } = await supabase.from("transactions").select("*").eq("user_id", scope.userId)
-    .eq("ledger_id", scope.ledgerId).order("occurred_at", { ascending: false }).throwOnError();
-  return data.map(fromCloud);
+
+  const allRows: Row[] = [];
+  let offset = 0;
+
+  while (true) {
+    let query = supabase
+      .from("transactions")
+      .select("*")
+      .eq("user_id", scope.userId)
+      .eq("ledger_id", scope.ledgerId)
+      .order("occurred_at", { ascending: false });
+
+    const supportsRange = typeof (query as { range?: unknown }).range === "function";
+    if (supportsRange) {
+      query = query.range(offset, offset + CLOUD_PAGE_SIZE - 1);
+    }
+
+    const { data } = await query.throwOnError();
+    const page = data ?? [];
+    allRows.push(...page);
+
+    if (!supportsRange || page.length < CLOUD_PAGE_SIZE) {
+      break;
+    }
+    offset += CLOUD_PAGE_SIZE;
+  }
+
+  return allRows.map(fromCloud);
 }
 
 function applyBalance(accounts: Account[], tx: Transaction, multiplier: number) {

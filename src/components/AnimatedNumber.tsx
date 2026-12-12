@@ -40,6 +40,8 @@ interface AnimatedNumberProps {
   duration?: number;
   /** Animate later value changes too (period switch etc.). Defaults to true. */
   animateChanges?: boolean;
+  /** Optional custom screen-reader label. */
+  accessibilityLabel?: string;
 }
 
 /**
@@ -52,6 +54,7 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   style,
   duration = 700,
   animateChanges = true,
+  accessibilityLabel,
 }) => {
   const reduceMotion = useReducedMotion();
   const display = useSharedValue(0);
@@ -89,7 +92,7 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
       underlineColorAndroid="transparent"
       defaultValue={formatRupeesWorklet(0)}
       accessibilityRole="text"
-      accessibilityLabel={formatMoney(value)}
+      accessibilityLabel={accessibilityLabel ?? formatMoney(value)}
       style={[{ padding: 0, margin: 0, includeFontPadding: false }, style]}
       animatedProps={animatedProps}
     />

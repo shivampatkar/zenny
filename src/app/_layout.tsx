@@ -73,6 +73,7 @@ function BookNavigator({ owner }: { owner: string | null }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="settings" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="transactions" options={{ presentation: "card", animation: "slide_from_right" }} />
         <Stack.Screen name="transaction/[id]" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="balance-correction" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="spendable" options={{ presentation: "modal", animation: "slide_from_bottom" }} />

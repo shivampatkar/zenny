@@ -27,6 +27,7 @@ import { usePendingCount } from "@/features/capture/hooks";
 import { formatMoney } from "@/lib/money";
 import { startOfDay, startOfWeek, startOfMonth } from "date-fns";
 import { BudgetWalkthrough } from "@/features/home/components/BudgetWalkthrough";
+import { MonthlyBudgetsSection } from "@/features/budgets/components/MonthlyBudgetsSection";
 import { useTransactions } from "@/features/transactions/hooks";
 import { getGreeting } from "@/lib/dates";
 import {
@@ -119,10 +120,12 @@ const HeroCard: React.FC<HeroCardProps> = ({
         <Pressable
           onPress={onPress}
           hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Safe to spend today, open spendable breakdown"
           style={styles.heroTitlePressable}
         >
           <Text style={[styles.heroLabel, { color: heroGradient.textMuted, fontFamily: fonts.bold }]}>
-            Spendable money
+            Safe to spend today
           </Text>
           <ChevronRight size={14} color={heroGradient.textMuted} />
         </Pressable>
@@ -131,9 +134,10 @@ const HeroCard: React.FC<HeroCardProps> = ({
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setHidden((h) => !h);
           }}
-          hitSlop={12}
+          hitSlop={8}
+          style={styles.eyeButton}
           accessibilityRole="button"
-          accessibilityLabel={hidden ? "Show balance" : "Hide balance"}
+          accessibilityLabel={hidden ? "Show balances" : "Hide balances"}
         >
           {hidden ? (
             <EyeOff size={18} color={heroGradient.textMuted} />
@@ -144,16 +148,25 @@ const HeroCard: React.FC<HeroCardProps> = ({
       </View>
 
       {isLoading ? (
-        <Skeleton width={190} height={44} borderRadius={12} style={styles.heroSkeleton} />
+        <Skeleton width={190} height={42} borderRadius={12} style={styles.heroSkeleton} />
       ) : hidden ? (
-        <Text style={[styles.heroAmount, { color: heroGradient.text, fontFamily: fonts.extrabold }]}>
+        <Text
+          accessibilityRole="text"
+          accessibilityLabel="Safe to spend today, balance hidden"
+          style={[styles.heroAmount, { color: heroGradient.text, fontFamily: fonts.extrabold }]}
+        >
           ••••••
         </Text>
       ) : (
-        <Pressable onPress={onPress}>
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Safe to spend today ${formatMoney(safeTodayPaise)}`}
+        >
           <AnimatedNumber
-            value={spendablePaise}
-            animateChanges={false}
+            value={safeTodayPaise}
+            animateChanges={true}
+            accessibilityLabel={`Safe to spend today ${formatMoney(safeTodayPaise)}`}
             style={[
               styles.heroAmount,
               { color: heroGradient.text, fontFamily: fonts.extrabold, fontVariant: ["tabular-nums"] },
@@ -165,22 +178,37 @@ const HeroCard: React.FC<HeroCardProps> = ({
       <PressableScale
         haptic
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={
+          isLoading || hidden
+            ? "Spendable balance, hidden"
+            : `Spendable balance ${formatMoney(spendablePaise)}${spendablePaise < 0 ? ", deficit" : ""}`
+        }
         style={[styles.safeChip, { backgroundColor: heroGradient.chip }]}
       >
         <Text style={[styles.safeLabel, { color: heroGradient.textMuted, fontFamily: fonts.medium }]}>
-          Safe to spend today
+          Spendable balance
         </Text>
         <Text
           style={[
             styles.safeValue,
-            { color: heroGradient.text, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] },
+            {
+              color: !isLoading && !hidden && spendablePaise < 0 ? "#FCA5A5" : heroGradient.text,
+              fontFamily: fonts.bold,
+              fontVariant: ["tabular-nums"],
+            },
           ]}
         >
-          {isLoading || hidden ? "••••" : formatMoney(safeTodayPaise)}
+          {isLoading || hidden ? "••••" : formatMoney(spendablePaise)}
         </Text>
+        {!isLoading && !hidden && spendablePaise < 0 ? (
+          <View style={styles.deficitPill}>
+            <Text style={[styles.deficitPillText, { fontFamily: fonts.bold }]}>Deficit</Text>
+          </View>
+        ) : null}
       </PressableScale>
 
-      <Pressable onPress={onPress}>
+      <Pressable onPress={onPress} accessible={false}>
         <View
           style={[styles.track, { backgroundColor: heroGradient.track }]}
           onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
@@ -188,8 +216,10 @@ const HeroCard: React.FC<HeroCardProps> = ({
           <Animated.View style={[styles.fill, { backgroundColor: heroGradient.text }, fillStyle]} />
         </View>
         <Text style={[styles.trackCaption, { color: heroGradient.textMuted, fontFamily: fonts.medium }]}>
-          {isLoading || hidden
+          {isLoading
             ? " "
+            : hidden
+            ? "Balances hidden · Tap eye to show"
             : totalReservedPaise > 0
             ? `${formatMoney(totalReservedPaise)} reserved for EMIs & goals · Tap for details`
             : `${Math.round(share * 100)}% of your ${formatMoney(totalPaise)} total balance is spendable`}
@@ -205,16 +235,43 @@ interface QuickActionProps {
   label: string;
   Icon: LucideIcon;
   onPress: () => void;
+  emphasized?: boolean;
 }
 
-const QuickAction: React.FC<QuickActionProps> = ({ label, Icon, onPress }) => {
+const QuickAction: React.FC<QuickActionProps> = ({ label, Icon, onPress, emphasized = false }) => {
   const { colors, fonts } = useTheme();
   return (
-    <PressableScale haptic pressedScale={0.92} onPress={onPress} accessibilityLabel={label} style={styles.action}>
-      <View style={[styles.actionCircle, { backgroundColor: colors.primary + "12" }]}>
-        <Icon size={21} color={colors.primary} strokeWidth={2.2} />
+    <PressableScale
+      haptic
+      pressedScale={0.92}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      containerStyle={styles.actionSlot}
+      style={styles.action}
+    >
+      <View
+        style={[
+          styles.actionCircle,
+          emphasized
+            ? { backgroundColor: colors.primary }
+            : { backgroundColor: colors.primary + "12" },
+        ]}
+      >
+        <Icon size={21} color={emphasized ? colors.onPrimary : colors.primary} strokeWidth={emphasized ? 2.5 : 2.2} />
       </View>
-      <Text style={[styles.actionLabel, { color: colors.text, fontFamily: fonts.medium }]}>{label}</Text>
+      <Text
+        numberOfLines={2}
+        style={[
+          styles.actionLabel,
+          {
+            color: emphasized ? colors.primary : colors.text,
+            fontFamily: emphasized ? fonts.bold : fonts.medium,
+          },
+        ]}
+      >
+        {label}
+      </Text>
     </PressableScale>
   );
 };
@@ -308,33 +365,38 @@ export default function HomeScreen() {
   }
 
   const headerLeft = (
-    <>
+    <View style={styles.headerLeftWrap}>
       <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
         <Text style={[styles.avatarInitial, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
           z
         </Text>
       </View>
-      <View>
+      <View style={styles.headerBookWrap}>
         <Text style={[styles.greeting, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
           {getGreeting()}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={"Switch book, " + activeLedger.name} accessibilityState={{ expanded: choosing }} onPress={() => setChoosing(!choosing)} hitSlop={6} style={styles.nameRow}>
-          <Text style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>My budget</Text>
-          <View style={[styles.ledgerBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text numberOfLines={1} style={[styles.ledgerBadgeText, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-              {activeLedger.name}
-            </Text>
-            <ChevronDown size={11} color={colors.textSecondary} />
-          </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={"Switch book, " + activeLedger.name}
+          accessibilityState={{ expanded: choosing }}
+          onPress={() => setChoosing(!choosing)}
+          hitSlop={6}
+          style={styles.nameRow}
+        >
+          <Text numberOfLines={2} style={[styles.name, { color: colors.text, fontFamily: fonts.bold }]}>
+            {activeLedger.name}
+          </Text>
+          <ChevronDown size={16} color={colors.textSecondary} />
         </Pressable>
       </View>
-    </>
+    </View>
   );
 
   const headerRight = (
     <PressableScale
       haptic
       onPress={() => router.push("/settings")}
+      accessibilityRole="button"
       accessibilityLabel="Open settings"
       style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
@@ -365,25 +427,52 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
       </Modal>
-      <BudgetWalkthrough />
       <Animated.View entering={enter(0)}>
-        {spendableFailed ? <Pressable accessibilityRole="button" onPress={reloadSpendable} style={{ padding: 18 }}>
-          <Text style={{ color: colors.primary }}>Balance unavailable · Retry</Text>
-        </Pressable> : <HeroCard
-          isLoading={isHeroLoading}
-          spendablePaise={spendablePaise}
-          safeTodayPaise={safeTodayPaise}
-          totalPaise={totalPaise}
-          totalReservedPaise={totalReservedPaise}
-          onPress={() => router.push("/spendable" as any)}
-        />}
+        {spendableFailed ? (
+          <View style={[styles.heroErrorCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.heroErrorTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+              Balance unavailable
+            </Text>
+            <Text style={[styles.heroErrorSub, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
+              Couldn’t load your balances for this book.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading balance"
+              onPress={reloadSpendable}
+              style={[styles.retryButton, { backgroundColor: colors.primary }]}
+            >
+              <Text style={{ color: colors.onPrimary, fontFamily: fonts.bold }}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <HeroCard
+            isLoading={isHeroLoading}
+            spendablePaise={spendablePaise}
+            safeTodayPaise={safeTodayPaise}
+            totalPaise={totalPaise}
+            totalReservedPaise={totalReservedPaise}
+            onPress={() => router.push("/spendable" as any)}
+          />
+        )}
       </Animated.View>
 
+      <Animated.View entering={enter(1)} style={[styles.actionsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <QuickAction emphasized label="Expense" Icon={Plus} onPress={() => router.push({ pathname: "/add", params: { type: "expense" } })} />
+        <QuickAction label="Income" Icon={ArrowDownLeft} onPress={() => router.push({ pathname: "/add", params: { type: "income" } })} />
+        <QuickAction label="Transfer" Icon={ArrowLeftRight} onPress={() => router.push({ pathname: "/add", params: { type: "transfer" } })} />
+        <QuickAction label="Add account" Icon={Landmark} onPress={() => setAddAccountVisible(true)} />
+      </Animated.View>
+
+      <BudgetWalkthrough />
+
       {pendingCount > 0 ? (
-        <Animated.View entering={enter(1)}>
+        <Animated.View entering={enter(2)}>
           <PressableScale
             haptic
             onPress={() => router.push("/(tabs)/inbox")}
+            accessibilityRole="button"
+            accessibilityLabel={`${pendingCount} new ${pendingCount === 1 ? "transaction" : "transactions"} captured, tap to review`}
             style={[
               styles.pendingBanner,
               { backgroundColor: colors.positive + "15", borderColor: colors.positive + "40" },
@@ -405,11 +494,8 @@ export default function HomeScreen() {
         </Animated.View>
       ) : null}
 
-      <Animated.View entering={enter(pendingCount > 0 ? 2 : 1)} style={[styles.actionsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <QuickAction label="Expense" Icon={Plus} onPress={() => router.push({ pathname: "/add", params: { type: "expense" } })} />
-        <QuickAction label="Income" Icon={ArrowDownLeft} onPress={() => router.push({ pathname: "/add", params: { type: "income" } })} />
-        <QuickAction label="Transfer" Icon={ArrowLeftRight} onPress={() => router.push({ pathname: "/add", params: { type: "transfer" } })} />
-        <QuickAction label="Add bank" Icon={Landmark} onPress={() => setAddAccountVisible(true)} />
+      <Animated.View entering={enter(pendingCount > 0 ? 3 : 2)}>
+        <MonthlyBudgetsSection />
       </Animated.View>
 
       <Animated.View entering={enter(2)} style={styles.section}>
@@ -462,7 +548,18 @@ const styles = StyleSheet.create({
   bookSheet: { flexGrow: 0, width: "100%", maxWidth: 420, maxHeight: "80%", borderRadius: 20 },
   bookChoices: { padding: 20, gap: 6 },
   content: {
-    gap: 24,
+    gap: 18,
+  },
+  headerLeftWrap: {
+    flex: 1,
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  headerBookWrap: {
+    flex: 1,
+    flexShrink: 1,
   },
   avatar: {
     width: 38,
@@ -479,31 +576,20 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   name: {
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 22,
+    flexShrink: 1,
   },
   nameRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-  },
-  ledgerBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  ledgerBadgeText: {
-    maxWidth: 88,
-    fontSize: 10,
+    gap: 6,
+    minHeight: 26,
   },
   iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
@@ -511,9 +597,30 @@ const styles = StyleSheet.create({
 
   hero: {
     borderRadius: HERO_RADIUS,
-    padding: 22,
-    gap: 14,
+    padding: 18,
+    gap: 10,
     overflow: "hidden",
+  },
+  heroErrorCard: {
+    borderRadius: HERO_RADIUS,
+    borderWidth: 1,
+    padding: 20,
+    gap: 8,
+    alignItems: "flex-start",
+  },
+  heroErrorTitle: {
+    fontSize: 17,
+  },
+  heroErrorSub: {
+    fontSize: 13,
+  },
+  retryButton: {
+    marginTop: 4,
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   heroTopRow: {
     flexDirection: "row",
@@ -524,13 +631,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+    minHeight: 28,
+  },
+  eyeButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "flex-end",
+    justifyContent: "center",
+    marginRight: -6,
   },
   heroLabel: {
     fontSize: 14,
   },
   heroAmount: {
-    fontSize: 40,
-    lineHeight: 48,
+    fontSize: 38,
+    lineHeight: 44,
     letterSpacing: -1,
     padding: 0,
   },
@@ -539,6 +654,7 @@ const styles = StyleSheet.create({
   },
   safeChip: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     alignSelf: "flex-start",
     gap: 8,
@@ -551,6 +667,16 @@ const styles = StyleSheet.create({
   },
   safeValue: {
     fontSize: 13,
+  },
+  deficitPill: {
+    backgroundColor: "rgba(248, 113, 113, 0.22)",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  deficitPillText: {
+    color: "#FECACA",
+    fontSize: 10,
   },
   track: {
     height: 6,
@@ -575,12 +701,16 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 14,
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
+    gap: 4,
+  },
+  actionSlot: {
+    flex: 1,
+    minWidth: 0,
   },
   action: {
     alignItems: "center",
     gap: 8,
-    flex: 1,
   },
   actionCircle: {
     width: 44,
@@ -591,6 +721,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     fontSize: 12,
+    textAlign: "center",
   },
 
   section: {
