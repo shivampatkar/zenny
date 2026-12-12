@@ -100,8 +100,14 @@ export function filterTransactions(
     if (statusFilter && tx.status !== statusFilter) {
       return false;
     }
-    if (categoryFilter && tx.category_id !== categoryFilter) {
-      return false;
+    if (categoryFilter) {
+      if (categoryFilter === "uncategorised") {
+        if (tx.category_id && categoryNameById.has(tx.category_id)) {
+          return false;
+        }
+      } else if (tx.category_id !== categoryFilter) {
+        return false;
+      }
     }
     if (monthFilter) {
       const occurredDate = new Date(tx.occurred_at);

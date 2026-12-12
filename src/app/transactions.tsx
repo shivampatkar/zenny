@@ -398,6 +398,37 @@ export default function TransactionsHistoryScreen() {
               </Pressable>
             );
           })}
+
+          {selectedCategoryId === "uncategorised" ||
+          transactions.some((t) => !t.category_id || !categoryList.some((c) => c.id === t.category_id)) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: selectedCategoryId === "uncategorised" }}
+              onPress={() => {
+                setSelectedCategoryId("uncategorised");
+                announceFilter("Filtered to category Uncategorised");
+              }}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selectedCategoryId === "uncategorised" ? colors.primary : colors.surface,
+                  borderColor: selectedCategoryId === "uncategorised" ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selectedCategoryId === "uncategorised" ? colors.onPrimary : colors.text,
+                    fontFamily: selectedCategoryId === "uncategorised" ? fonts.bold : fonts.medium,
+                  },
+                ]}
+              >
+                Uncategorised
+              </Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
 
         {/* Active Scope / Summary Bar */}
