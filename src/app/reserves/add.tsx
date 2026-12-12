@@ -80,7 +80,7 @@ export default function AddReserveScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
       {/* Header */}
@@ -105,6 +105,7 @@ export default function AddReserveScreen() {
       <ScrollView
         contentContainerStyle={[styles.formContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Kind Picker */}
         <View style={styles.fieldGroup}>

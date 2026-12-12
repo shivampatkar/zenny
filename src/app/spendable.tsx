@@ -42,11 +42,11 @@ export default function SpendableBreakdownScreen() {
   const getKindBadge = (kind: string) => {
     switch (kind) {
       case "emi":
-        return { label: "EMI", color: "#A855F7", bg: "rgba(168, 85, 247, 0.12)" };
+        return { label: "EMI", color: colors.primary, bg: colors.primary + "1C" };
       case "goal":
-        return { label: "Goal", color: "#F59E0B", bg: "rgba(245, 158, 11, 0.12)" };
+        return { label: "Goal", color: colors.warning, bg: colors.warning + "1C" };
       case "emergency":
-        return { label: "Emergency", color: "#10B981", bg: "rgba(16, 185, 129, 0.12)" };
+        return { label: "Emergency", color: colors.positive, bg: colors.positive + "1C" };
       default:
         return { label: "Reserve", color: colors.textSecondary, bg: colors.surfaceElevated };
     }
@@ -86,76 +86,71 @@ export default function SpendableBreakdownScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Main Hero Calculation Card */}
+          {/* Calculation Order Card (Right-aligned amounts) */}
           <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.heroEquationRow}>
-              <View style={styles.equationCol}>
-                <Text style={[styles.equationLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                  Liquid Balances
-                </Text>
-                <Text style={[styles.equationValue, { color: colors.text, fontFamily: fonts.bold }]}>
-                  {formatMoney(summary.total_included_balance)}
-                </Text>
-              </View>
-
-              <Text style={[styles.operatorText, { color: colors.textSecondary, fontFamily: fonts.bold }]}>
-                −
+            <View style={styles.calcRow}>
+              <Text style={[styles.calcLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+                Included liquid balances
               </Text>
+              <Text style={[styles.calcAmount, { color: colors.text, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] }]}>
+                {formatMoney(summary.total_included_balance)}
+              </Text>
+            </View>
 
-              <View style={styles.equationCol}>
-                <Text style={[styles.equationLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                  Reserved Holds
-                </Text>
-                <Text style={[styles.equationValue, { color: colors.negative, fontFamily: fonts.bold }]}>
-                  {formatMoney(summary.total_reserved_hold)}
-                </Text>
-              </View>
+            <View style={styles.calcRow}>
+              <Text style={[styles.calcLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
+                Monthly reserve holds
+              </Text>
+              <Text style={[styles.calcAmount, { color: colors.negative, fontFamily: fonts.bold, fontVariant: ["tabular-nums"] }]}>
+                −{formatMoney(summary.total_reserved_hold)}
+              </Text>
             </View>
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-            <View style={styles.heroResultRow}>
-              <View>
-                <Text style={[styles.resultLabel, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                  Spendable Money
+            <View style={styles.calcRow}>
+              <View style={styles.resultTitleCol}>
+                <Text style={[styles.resultLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+                  Spendable balance
                 </Text>
-                <Text
+                <View
                   style={[
-                    styles.resultValue,
+                    styles.statusBadge,
                     {
-                      color: summary.spendable >= 0 ? colors.positive : colors.negative,
-                      fontFamily: fonts.extrabold,
+                      backgroundColor:
+                        summary.spendable >= 0 ? colors.positive + "1A" : colors.negative + "1A",
                     },
                   ]}
                 >
-                  {formatMoney(summary.spendable)}
-                </Text>
+                  <ShieldCheck
+                    size={12}
+                    color={summary.spendable >= 0 ? colors.positive : colors.negative}
+                  />
+                  <Text
+                    style={[
+                      styles.statusBadgeText,
+                      {
+                        color: summary.spendable >= 0 ? colors.positive : colors.negative,
+                        fontFamily: fonts.bold,
+                      },
+                    ]}
+                  >
+                    {summary.spendable >= 0 ? "Safe balance" : "Deficit"}
+                  </Text>
+                </View>
               </View>
-              <View
+              <Text
                 style={[
-                  styles.statusBadge,
+                  styles.resultValue,
                   {
-                    backgroundColor:
-                      summary.spendable >= 0 ? "rgba(34, 197, 139, 0.12)" : "rgba(248, 113, 113, 0.12)",
+                    color: summary.spendable >= 0 ? colors.positive : colors.negative,
+                    fontFamily: fonts.extrabold,
+                    fontVariant: ["tabular-nums"],
                   },
                 ]}
               >
-                <ShieldCheck
-                  size={14}
-                  color={summary.spendable >= 0 ? colors.positive : colors.negative}
-                />
-                <Text
-                  style={[
-                    styles.statusBadgeText,
-                    {
-                      color: summary.spendable >= 0 ? colors.positive : colors.negative,
-                      fontFamily: fonts.bold,
-                    },
-                  ]}
-                >
-                  {summary.spendable >= 0 ? "Safe Balance" : "Over-committed"}
-                </Text>
-              </View>
+                {formatMoney(summary.spendable)}
+              </Text>
             </View>
           </View>
 
@@ -163,23 +158,28 @@ export default function SpendableBreakdownScreen() {
           <View
             style={[
               styles.dailyCard,
-              { backgroundColor: "rgba(34, 197, 139, 0.08)", borderColor: "rgba(34, 197, 139, 0.2)" },
+              { backgroundColor: colors.balanceCard, borderColor: colors.border },
             ]}
           >
             <View style={styles.dailyLeft}>
-              <View style={[styles.dailyIconBox, { backgroundColor: "rgba(34, 197, 139, 0.16)" }]}>
-                <Sparkles size={20} color={colors.positive} />
+              <View style={[styles.dailyIconBox, { backgroundColor: colors.primary + "1C" }]}>
+                <Sparkles size={20} color={colors.primary} />
               </View>
-              <View>
-                <Text style={[styles.dailyLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+              <View style={styles.dailyTextCol}>
+                <Text style={[styles.dailyLabel, { color: colors.balanceCardText, fontFamily: fonts.bold }]}>
                   Safe to spend today
                 </Text>
-                <Text style={[styles.dailySubtext, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-                  {summary.days_left} days remaining in this month
+                <Text style={[styles.dailySubtext, { color: colors.balanceCardMuted, fontFamily: fonts.medium }]}>
+                  {summary.days_left} {summary.days_left === 1 ? "day" : "days"} remaining this month
                 </Text>
               </View>
             </View>
-            <Text style={[styles.dailyAmount, { color: colors.positive, fontFamily: fonts.extrabold }]}>
+            <Text
+              style={[
+                styles.dailyAmount,
+                { color: colors.balanceCardText, fontFamily: fonts.extrabold, fontVariant: ["tabular-nums"] },
+              ]}
+            >
               {formatMoney(summary.safe_today)}
             </Text>
           </View>
@@ -257,7 +257,7 @@ export default function SpendableBreakdownScreen() {
                           onPress={() => handleMarkPaid(item)}
                           style={[styles.markPaidButton, { backgroundColor: colors.primary }]}
                         >
-                          <Text style={[styles.markPaidButtonText, { fontFamily: fonts.bold }]}>
+                          <Text style={[styles.markPaidButtonText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
                             Mark Paid
                           </Text>
                         </PressableScale>
@@ -375,49 +375,45 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    gap: 14,
+    gap: 12,
   },
-  heroEquationRow: {
+  calcRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
   },
-  equationCol: {
+  calcLabel: {
+    fontSize: 13,
+    flex: 1,
+  },
+  calcAmount: {
+    fontSize: 16,
+    textAlign: "right",
+  },
+  resultTitleCol: {
+    flex: 1,
+    alignItems: "flex-start",
     gap: 4,
-  },
-  equationLabel: {
-    fontSize: 11,
-  },
-  equationValue: {
-    fontSize: 18,
-  },
-  operatorText: {
-    fontSize: 22,
-    marginHorizontal: 8,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
   },
-  heroResultRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
   resultLabel: {
-    fontSize: 12,
+    fontSize: 14,
   },
   resultValue: {
-    fontSize: 28,
+    fontSize: 24,
     letterSpacing: -0.5,
-    marginTop: 2,
+    textAlign: "right",
   },
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
   statusBadgeText: {
     fontSize: 11,
@@ -430,11 +426,16 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 18,
     borderWidth: 1,
+    gap: 12,
   },
   dailyLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+  },
+  dailyTextCol: {
+    flex: 1,
   },
   dailyIconBox: {
     width: 40,
@@ -535,7 +536,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   markPaidButtonText: {
-    color: "#FFFFFF",
     fontSize: 11,
   },
 

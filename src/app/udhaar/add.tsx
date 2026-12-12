@@ -84,7 +84,7 @@ export default function AddUdhaarScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
       {/* Header */}
@@ -109,6 +109,7 @@ export default function AddUdhaarScreen() {
       <ScrollView
         contentContainerStyle={[styles.formContent, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Direction Toggle */}
         <View style={styles.fieldGroup}>

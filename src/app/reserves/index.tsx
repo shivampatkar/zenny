@@ -83,19 +83,19 @@ export default function ReservesScreen() {
                 styles.kindIconBox,
                 {
                   backgroundColor: isEmi
-                    ? "rgba(168, 85, 247, 0.12)"
+                    ? colors.primary + "1C"
                     : isGoal
-                    ? "rgba(245, 158, 11, 0.12)"
-                    : "rgba(16, 185, 129, 0.12)",
+                    ? colors.warning + "1C"
+                    : colors.positive + "1C",
                 },
               ]}
             >
               {isEmi ? (
-                <CreditCard size={18} color="#A855F7" />
+                <CreditCard size={18} color={colors.primary} />
               ) : isGoal ? (
-                <Target size={18} color="#F59E0B" />
+                <Target size={18} color={colors.warning} />
               ) : (
-                <Shield size={18} color="#10B981" />
+                <Shield size={18} color={colors.positive} />
               )}
             </View>
             <View style={styles.cardHeaderTitles}>
@@ -155,7 +155,7 @@ export default function ReservesScreen() {
                   styles.progressFill,
                   {
                     width: `${pct}%`,
-                    backgroundColor: isGoal ? "#F59E0B" : "#10B981",
+                    backgroundColor: isGoal ? colors.warning : colors.positive,
                   },
                 ]}
               />

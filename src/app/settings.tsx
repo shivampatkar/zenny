@@ -258,7 +258,7 @@ export default function SettingsScreen() {
           <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {/* UPI ID input row */}
             <View style={[styles.inputRow, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
-              <View style={[styles.iconBox, { backgroundColor: "rgba(34, 197, 139, 0.12)" }]}>
+              <View style={[styles.iconBox, { backgroundColor: colors.positive + "1C" }]}>
                 <QrCode size={18} color={colors.positive} />
               </View>
               <View style={styles.themeInfo}>

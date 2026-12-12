@@ -112,7 +112,7 @@ export function UpiQrModal({
           {/* Header */}
           <View style={styles.modalHeader}>
             <View style={styles.headerLeft}>
-              <View style={[styles.qrIconBadge, { backgroundColor: "rgba(34, 197, 139, 0.12)" }]}>
+              <View style={[styles.qrIconBadge, { backgroundColor: colors.positive + "1C" }]}>
                 <QrCode size={18} color={colors.positive} />
               </View>
               <View>

@@ -11,9 +11,13 @@ import {
   StyleSheet,
 } from "react-native";
 import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Image } from "expo-image";
 import { useTheme } from "@/theme";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { LogIn, ShieldAlert, Sparkles } from "lucide-react-native";
+import { LogIn, ShieldAlert } from "lucide-react-native";
+
+const ZENNY_LOGO = require("../../../assets/images/zenny_logo.png");
 
 export default function SignInScreen() {
   const { colors, fonts } = useTheme() as any;
@@ -55,15 +59,16 @@ export default function SignInScreen() {
   };
 
   return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Header */}
         <View style={styles.header}>
-          <View style={[styles.logoBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-            <Sparkles size={28} color={colors.primary} />
+          <View style={[styles.logoBadge, { backgroundColor: colors.balanceCard, borderColor: colors.border }]}>
+            <Image source={ZENNY_LOGO} contentFit="contain" style={styles.logoImage} accessible={false} />
           </View>
           <Text style={[styles.appName, { color: colors.text, fontFamily: fonts?.extrabold || "System" }]}>
             zenny
@@ -181,6 +186,7 @@ export default function SignInScreen() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -199,13 +205,17 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   logoBadge: {
-    width: 60,
-    height: 60,
+    width: 64,
+    height: 64,
     borderRadius: 20,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
+  },
+  logoImage: {
+    width: 40,
+    height: 40,
   },
   appName: {
     fontSize: 36,

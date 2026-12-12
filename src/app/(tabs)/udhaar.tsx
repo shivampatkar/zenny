@@ -4,18 +4,21 @@ import {
   Alert,
   FlatList,
   Linking,
+  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   HandCoins,
+  History,
   MessageCircle,
   Plus,
   QrCode,
@@ -29,15 +32,16 @@ import { FriendSummary } from "@/features/udhaar/types";
 import { generateWhatsAppReminderUrl } from "@/features/udhaar/utils";
 import { useUpiSettings } from "@/features/profile/useUpiSettings";
 import { UpiQrModal } from "@/features/udhaar/components/UpiQrModal";
+import { formatRelativeDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
 export default function UdhaarScreen() {
   const { colors, fonts } = useTheme();
-  const insets = useSafeAreaInsets();
   const { overview, isLoading } = useUdhaarOverview();
   const settleMutation = useSettleFriendUdhaar();
   const { upiId, payeeName } = useUpiSettings();
   const [selectedFriendForQr, setSelectedFriendForQr] = useState<FriendSummary | null>(null);
+  const [expandedFriend, setExpandedFriend] = useState<string | null>(null);
 
   const handleRemind = async (friend: FriendSummary) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -84,10 +88,11 @@ export default function UdhaarScreen() {
       haptic
       onPress={() => router.push("/udhaar/add" as any)}
       style={[styles.addButton, { backgroundColor: colors.primary }]}
+      accessibilityRole="button"
       accessibilityLabel="Add Udhaar Entry"
     >
-      <Plus size={16} color="#FFFFFF" />
-      <Text style={[styles.addButtonText, { fontFamily: fonts.bold }]}>New</Text>
+      <Plus size={16} color={colors.onPrimary} />
+      <Text style={[styles.addButtonText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>New</Text>
     </PressableScale>
   );
 
@@ -95,6 +100,7 @@ export default function UdhaarScreen() {
     const isOwed = item.net_balance > 0;
     const isDebt = item.net_balance < 0;
     const isSettled = item.net_balance === 0;
+    const isExpanded = expandedFriend === item.friend_name;
 
     return (
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -105,9 +111,9 @@ export default function UdhaarScreen() {
                 styles.avatarCircle,
                 {
                   backgroundColor: isOwed
-                    ? "rgba(34, 197, 139, 0.12)"
+                    ? colors.positive + "1C"
                     : isDebt
-                    ? "rgba(248, 113, 113, 0.12)"
+                    ? colors.negative + "1C"
                     : colors.surfaceElevated,
                 },
               ]}
@@ -150,55 +156,126 @@ export default function UdhaarScreen() {
                 ? "Settled"
                 : `${isOwed ? "+" : "−"}${formatMoney(Math.abs(item.net_balance))}`}
             </Text>
-            <Text style={[styles.amountStatus, { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-              {isOwed ? "Owes you" : isDebt ? "You owe" : "All clear"}
-            </Text>
+            <View style={styles.directionPill}>
+              {isOwed ? (
+                <ArrowDownLeft size={11} color={colors.positive} />
+              ) : isDebt ? (
+                <ArrowUpRight size={11} color={colors.negative} />
+              ) : null}
+              <Text
+                style={[
+                  styles.amountStatus,
+                  {
+                    color: isOwed ? colors.positive : isDebt ? colors.negative : colors.textSecondary,
+                    fontFamily: fonts.bold,
+                  },
+                ]}
+              >
+                {isOwed ? "Owes you" : isDebt ? "You owe" : "All clear"}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Action Buttons */}
-        {!isSettled ? (
-          <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
-            {isOwed ? (
-              <>
-                <PressableScale
-                  haptic
-                  onPress={() => handleRemind(item)}
-                  style={[
-                    styles.actionButton,
-                    { backgroundColor: "rgba(34, 197, 139, 0.1)", borderColor: "rgba(34, 197, 139, 0.2)" },
-                  ]}
-                >
-                  <MessageCircle size={15} color={colors.positive} />
-                  <Text style={[styles.actionButtonText, { color: colors.positive, fontFamily: fonts.bold }]}>
-                    WhatsApp
-                  </Text>
-                </PressableScale>
+        {/* Distinct View History link vs Settle actions */}
+        <View style={[styles.historyToggleRow, { borderTopColor: colors.border }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isExpanded }}
+            accessibilityLabel={`${isExpanded ? "Hide" : "View"} ${item.friend_name} history`}
+            onPress={() => {
+              Haptics.selectionAsync();
+              setExpandedFriend(isExpanded ? null : item.friend_name);
+            }}
+            style={[styles.historyLink, { backgroundColor: colors.surfaceElevated }]}
+          >
+            <History size={14} color={colors.textSecondary} />
+            <Text style={[styles.historyLinkText, { color: colors.text, fontFamily: fonts.semibold }]}>
+              History ({item.entries.length})
+            </Text>
+            {isExpanded ? (
+              <ChevronUp size={14} color={colors.textSecondary} />
+            ) : (
+              <ChevronDown size={14} color={colors.textSecondary} />
+            )}
+          </Pressable>
 
-                <PressableScale
-                  haptic
-                  onPress={() => setSelectedFriendForQr(item)}
-                  style={[
-                    styles.actionButton,
-                    { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
-                  ]}
-                >
-                  <QrCode size={15} color={colors.text} />
-                  <Text style={[styles.actionButtonText, { color: colors.text, fontFamily: fonts.bold }]}>
-                    Show QR
-                  </Text>
-                </PressableScale>
-              </>
-            ) : null}
-
+          {!isSettled ? (
             <PressableScale
               haptic
               onPress={() => handleSettle(item)}
-              style={[styles.actionButton, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Settle debt with ${item.friend_name}`}
+              style={[styles.settleBtn, { backgroundColor: colors.primary }]}
             >
-              <CheckCircle2 size={15} color={colors.textSecondary} />
+              <CheckCircle2 size={14} color={colors.onPrimary} />
+              <Text style={[styles.settleBtnText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
+                Settle
+              </Text>
+            </PressableScale>
+          ) : null}
+        </View>
+
+        {isExpanded ? (
+          <View style={[styles.historyList, { backgroundColor: colors.surfaceElevated }]}>
+            {item.entries.map((entry) => (
+              <View key={entry.id} style={styles.historyEntryRow}>
+                <View style={styles.historyEntryLeft}>
+                  <Text style={[styles.historyEntryTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
+                    {entry.direction === "gave" ? "Lent (Owes you)" : "Borrowed (You owe)"}
+                  </Text>
+                  <Text style={[styles.historyEntryMeta, { color: colors.textSecondary, fontFamily: fonts.regular }]}>
+                    {formatRelativeDate(entry.entry_date)}
+                    {entry.note ? ` · ${entry.note}` : ""}
+                    {entry.status === "settled" ? " · Settled" : ""}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.historyEntryAmount,
+                    {
+                      color: entry.direction === "gave" ? colors.positive : colors.negative,
+                      fontFamily: fonts.bold,
+                      fontVariant: ["tabular-nums"],
+                    },
+                  ]}
+                >
+                  {entry.direction === "gave" ? "+" : "−"}
+                  {formatMoney(entry.amount)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Reminder & QR Buttons when owed */}
+        {!isSettled && isOwed ? (
+          <View style={styles.actionsRow}>
+            <PressableScale
+              haptic
+              onPress={() => handleRemind(item)}
+              style={[
+                styles.actionButton,
+                { backgroundColor: colors.positive + "18", borderColor: colors.positive + "40" },
+              ]}
+            >
+              <MessageCircle size={15} color={colors.positive} />
+              <Text style={[styles.actionButtonText, { color: colors.positive, fontFamily: fonts.bold }]}>
+                WhatsApp
+              </Text>
+            </PressableScale>
+
+            <PressableScale
+              haptic
+              onPress={() => setSelectedFriendForQr(item)}
+              style={[
+                styles.actionButton,
+                { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+              ]}
+            >
+              <QrCode size={15} color={colors.text} />
               <Text style={[styles.actionButtonText, { color: colors.text, fontFamily: fonts.bold }]}>
-                Mark Settled
+                Show QR
               </Text>
             </PressableScale>
           </View>
@@ -254,9 +331,9 @@ export default function UdhaarScreen() {
                   {
                     backgroundColor:
                       overview.net_position > 0
-                        ? "rgba(34, 197, 139, 0.12)"
+                        ? colors.positive + "1C"
                         : overview.net_position < 0
-                        ? "rgba(248, 113, 113, 0.12)"
+                        ? colors.negative + "1C"
                         : colors.surfaceElevated,
                   },
                 ]}
@@ -332,7 +409,7 @@ export default function UdhaarScreen() {
               keyExtractor={(item) => item.friend_name}
               renderItem={renderFriendCard}
               scrollEnabled={false}
-              contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 80 }}
+              contentContainerStyle={{ gap: 12 }}
             />
           )}
         </>
@@ -372,7 +449,65 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   addButtonText: {
-    color: "#FFFFFF",
+    fontSize: 13,
+  },
+  directionPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  historyToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  historyLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    minHeight: 38,
+    borderRadius: 10,
+  },
+  historyLinkText: {
+    fontSize: 12,
+  },
+  settleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    minHeight: 38,
+    borderRadius: 10,
+  },
+  settleBtnText: {
+    fontSize: 12,
+  },
+  historyList: {
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+  },
+  historyEntryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  historyEntryLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  historyEntryTitle: {
+    fontSize: 12,
+  },
+  historyEntryMeta: {
+    fontSize: 11,
+  },
+  historyEntryAmount: {
     fontSize: 13,
   },
 
