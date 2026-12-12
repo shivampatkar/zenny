@@ -8,6 +8,10 @@ export interface ThemeColors {
   primary: string;
   primaryPressed: string;
   onPrimary: string;
+  balanceCard: string;
+  balanceCardText: string;
+  balanceCardMuted: string;
+  balanceCardChip: string;
   positive: string;
   negative: string;
   warning: string;
@@ -19,50 +23,45 @@ export type ColorScheme = "light" | "dark";
 
 export const colors: Record<ColorScheme, ThemeColors> = {
   dark: {
-    background: "#0A0A0C", // Near-black canvas
-    surface: "#121216", // Cards
-    surfaceElevated: "#1A1A20", // Elevated cards, chips, sheets, tab bar pill
-    border: "#26262E", // Hairline outlines & dividers
-    text: "#F4F4F5", // Primary text & balances
-    textSecondary: "#8B8B96", // Labels & metadata (5.5:1 on surface)
-    primary: "#34D399", // Emerald accent: FAB, selected states, progress. Use sparingly.
-    primaryPressed: "#2BB883",
-    onPrimary: "#04130E", // Dark ink on emerald (9.9:1)
-    positive: "#34D399", // Income, positive change, safe
-    negative: "#F87171", // Losses and overspend
-    warning: "#F5A524", // Budget limits, caution
-    info: "#60A5FA", // Links, comparison, transfers
-    neutral: "#8B8B96", // Inactive / neutral
+    background: "#17161D", // Ink
+    surface: "#211F28", // Elevated card surface
+    surfaceElevated: "#2C2935", // Sheets, chips, subtle controls
+    border: "#343140", // Hairline outlines & dividers
+    text: "#F5F1EA", // Warm white
+    textSecondary: "#BDB6C6", // Labels & metadata
+    primary: "#C5B8FF", // Lilac accent
+    primaryPressed: "#B09EFF",
+    onPrimary: "#17161D", // Ink on lilac
+    balanceCard: "#2A2638", // Flat plum balance card
+    balanceCardText: "#F5F1EA",
+    balanceCardMuted: "#BDB6C6",
+    balanceCardChip: "rgba(245, 241, 234, 0.08)",
+    positive: "#4ADE80", // Income, savings contributions, completed goals
+    negative: "#F87171", // Over budget, failed save, deficit
+    warning: "#F5A524", // Approaching limit, caution
+    info: "#60A5FA", // Transfers & informational details
+    neutral: "#BDB6C6", // Inactive / neutral
   },
   light: {
-    background: "#F5F5F7", // Soft off-white canvas
+    background: "#F7F4EF", // Warm ivory
     surface: "#FFFFFF", // Cards
-    surfaceElevated: "#EEEEF1", // Chips, tab bar pill, inset fills
-    border: "#E4E4E8", // Hairline outlines & dividers
-    text: "#0E0E11", // Primary text & balances
-    textSecondary: "#62626C", // Labels & metadata (6:1 on surface)
-    primary: "#087F58", // Deep emerald accent (5:1 with white)
-    primaryPressed: "#066748",
-    onPrimary: "#FFFFFF",
-    positive: "#087F58",
-    negative: "#DC2626",
-    warning: "#B45309",
-    info: "#2563EB",
-    neutral: "#6B6B76",
+    surfaceElevated: "#EFECE5", // Warm inset chips, sheets, containers
+    border: "#E3DDD3", // Hairline outlines & dividers
+    text: "#24212B", // Charcoal
+    textSecondary: "#625D69", // Labels & metadata
+    primary: "#514191", // Indigo accent
+    primaryPressed: "#413377",
+    onPrimary: "#FFFFFF", // White on indigo
+    balanceCard: "#ECE9FA", // Flat lavender balance card
+    balanceCardText: "#24212B",
+    balanceCardMuted: "#625D69",
+    balanceCardChip: "rgba(81, 65, 145, 0.08)",
+    positive: "#15803D", // Income, savings contributions, completed goals
+    negative: "#DC2626", // Over budget, failed save, deficit
+    warning: "#B45309", // Approaching limit, caution
+    info: "#2563EB", // Transfers & informational details
+    neutral: "#625D69", // Inactive / neutral
   },
-} as const;
-
-/**
- * Hero card gradient. Same in both themes: the hero is always a rich dark card
- * with light text, which gives the app its colour on a near-black base.
- */
-export const heroGradient = {
-  stops: ["#0F5C45", "#0B3B2E", "#0A1F19"],
-  glow: "rgba(52, 211, 153, 0.16)",
-  text: "#FFFFFF",
-  textMuted: "rgba(255, 255, 255, 0.72)",
-  track: "rgba(255, 255, 255, 0.16)",
-  chip: "rgba(255, 255, 255, 0.12)",
 } as const;
 
 export const categoryColors = {
@@ -75,9 +74,9 @@ export const categoryColors = {
   health: { dark: "#FB7185", light: "#E11D48" },
   education: { dark: "#818CF8", light: "#4F46E5" },
   entertainment: { dark: "#E879F9", light: "#C026D3" },
-  udhaar: { dark: "#8B8B96", light: "#62626C" },
+  udhaar: { dark: "#BDB6C6", light: "#625D69" },
   others: { dark: "#64748B", light: "#475569" },
-  neutral: { dark: "#8B8B96", light: "#6B6B76" },
+  neutral: { dark: "#BDB6C6", light: "#625D69" },
 } as const;
 
 export type CategoryColorKey = keyof typeof categoryColors;

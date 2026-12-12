@@ -53,9 +53,45 @@ function BookNavigator({ owner }: { owner: string | null }) {
     return null;
   }
 
-  if (loaded !== owner) return <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }}>
-    {failed && <Pressable accessibilityRole="button" onPress={() => { setFailed(false); retry(); }}><Text style={{ padding: 16, color: colors.text }}>Couldn’t load your books. Tap to retry.</Text></Pressable>}
-  </View>;
+  if (loaded !== owner) {
+    return (
+      <>
+        <StatusBar style={isDark ? "light" : "dark"} />
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: colors.background,
+            justifyContent: "center",
+            alignItems: "center",
+            paddingHorizontal: 24,
+          }}
+        >
+          {failed ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Couldn’t load your books. Tap to retry."
+              onPress={() => {
+                setFailed(false);
+                retry();
+              }}
+              style={{
+                paddingHorizontal: 18,
+                paddingVertical: 14,
+                borderRadius: 14,
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+              }}
+            >
+              <Text style={{ color: colors.text, fontWeight: "600" }}>
+                Couldn’t load your books. Tap to retry.
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </>
+    );
+  }
 
   return (
     <>

@@ -58,7 +58,7 @@ const TabItem: React.FC<TabItemProps> = ({ label, Icon, focused, badge, onPress,
   }, [focused, reduceMotion, scale]);
 
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
-  const color = focused ? colors.text : colors.textSecondary;
+  const color = focused ? colors.primary : colors.textSecondary;
 
   return (
     <Pressable
@@ -66,11 +66,11 @@ const TabItem: React.FC<TabItemProps> = ({ label, Icon, focused, badge, onPress,
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="tab"
-      accessibilityLabel={label}
+      accessibilityLabel={badge && badge > 0 ? `${label}, ${badge} pending` : label}
       accessibilityState={{ selected: focused }}
     >
       <Animated.View style={iconStyle}>
-        <Icon size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+        <Icon size={22} color={color} strokeWidth={focused ? 2.3 : 1.9} />
         {badge && badge > 0 ? (
           <View style={[styles.badgeWrap, { backgroundColor: colors.negative }]}>
             <Text style={[styles.badgeText, { fontFamily: fonts.bold }]}>
@@ -170,7 +170,7 @@ export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) =>
         <View style={styles.row} onLayout={onRowLayout}>
           {showPill ? (
             <Animated.View pointerEvents="none" style={[styles.pillTrack, pillStyle]}>
-              <View style={[styles.pill, { backgroundColor: colors.surfaceElevated }]} />
+              <View style={[styles.pill, { backgroundColor: colors.primary + "1A" }]} />
             </Animated.View>
           ) : null}
 

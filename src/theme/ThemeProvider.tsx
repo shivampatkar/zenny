@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useColorScheme as useSystemColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SystemUI from "expo-system-ui";
-import { colors, ThemeColors, ColorScheme, spacing, radius, categoryColors, heroGradient } from "./tokens";
+import { colors, ThemeColors, ColorScheme, spacing, radius, categoryColors } from "./tokens";
 import { fonts } from "./fonts";
 
 export type ThemeMode = "system" | "dark" | "light";
@@ -16,7 +16,6 @@ interface ThemeContextType {
   isDark: boolean;
   colors: ThemeColors;
   fonts: typeof fonts;
-  heroGradient: typeof heroGradient;
   spacing: typeof spacing;
   radius: typeof radius;
   categoryColors: typeof categoryColors;
@@ -54,7 +53,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const activeColors = colors[activeColorScheme];
 
-  // Keep the native root view in the theme colour so screen transitions never flash white/black.
+  // Keep the native root view in the theme colour so screen transitions never flash.
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(activeColors.background).catch(() => {
       // Non-critical: only affects the area behind screens during transitions.
@@ -70,7 +69,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isDark: activeColorScheme === "dark",
       colors: activeColors,
       fonts,
-      heroGradient,
       spacing,
       radius,
       categoryColors,
