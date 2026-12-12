@@ -7,6 +7,9 @@ import {
   ScrollView,
   TextInput,
   AccessibilityInfo,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
@@ -145,9 +148,9 @@ export default function QuickAddScreen() {
       const displayAmount = formatMoney(amountPaise);
       const msg =
         txType === "expense"
-          ? `Added ${displayAmount} for ${itemLabel}`
+          ? `Added −${displayAmount} for ${itemLabel}`
           : txType === "income"
-          ? `Recorded ${displayAmount} Income`
+          ? `Recorded +${displayAmount} · ${itemLabel}`
           : `Transferred ${displayAmount}`;
 
       showToast(msg + (scope.userId ? " · Synced" : " · Saved on device"), () => {
@@ -191,7 +194,15 @@ export default function QuickAddScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={styles.flexOne}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Segmented Type Toggle */}
         <View style={[styles.typeToggle, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
           <TouchableOpacity
@@ -295,6 +306,182 @@ export default function QuickAddScreen() {
           </View>
         </View>
 
+        {/* Account Selector (From & To grouped together for transfers) */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+            {txType === "transfer" ? "FROM & TO ACCOUNTS" : "ACCOUNT"}
+          </Text>
+          {txType === "transfer" ? (
+            <View style={[styles.transferBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.transferSubLabel, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+                FROM
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.accountChipsScroll}
+              >
+                {accounts.map((acc) => {
+                  const isSelected = selectedAccountId === acc.id;
+                  const isBank = acc.type === "bank";
+                  return (
+                    <TouchableOpacity
+                      key={acc.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      style={[
+                        styles.accountChip,
+                        {
+                          backgroundColor: isSelected ? colors.primary + "16" : colors.surfaceElevated,
+                          borderColor: isSelected ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedAccountId(acc.id);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      {isBank ? (
+                        <Landmark size={15} color={isSelected ? colors.primary : colors.textSecondary} />
+                      ) : (
+                        <Wallet size={15} color={isSelected ? colors.primary : colors.textSecondary} />
+                      )}
+                      <Text
+                        style={[
+                          styles.accountChipText,
+                          {
+                            color: isSelected ? colors.primary : colors.text,
+                            fontFamily: isSelected ? fonts.bold : fonts.medium,
+                          },
+                        ]}
+                      >
+                        {acc.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {accounts.length > 1 ? (
+                <>
+                  <Text style={[styles.transferSubLabel, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
+                    TO
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.accountChipsScroll}
+                  >
+                    {accounts
+                      .filter((a) => a.id !== selectedAccountId)
+                      .map((a, i, choices) => {
+                        const selected = choices.some((c) => c.id === destination)
+                          ? destination === a.id
+                          : i === 0;
+                        return (
+                          <TouchableOpacity
+                            key={a.id}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            onPress={() => {
+                              Haptics.selectionAsync();
+                              setDestination(a.id);
+                            }}
+                            style={[
+                              styles.accountChip,
+                              {
+                                backgroundColor: selected ? colors.primary + "16" : colors.surfaceElevated,
+                                borderColor: selected ? colors.primary : colors.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.accountChipText,
+                                {
+                                  color: selected ? colors.primary : colors.text,
+                                  fontFamily: selected ? fonts.bold : fonts.medium,
+                                },
+                              ]}
+                            >
+                              {a.name}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                  </ScrollView>
+                </>
+              ) : null}
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.accountChipsScroll}
+            >
+              {accounts.map((acc) => {
+                const isSelected = selectedAccountId === acc.id;
+                const isBank = acc.type === "bank";
+
+                return (
+                  <TouchableOpacity
+                    key={acc.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    style={[
+                      styles.accountChip,
+                      {
+                        backgroundColor: isSelected ? colors.surfaceElevated : colors.surface,
+                        borderColor: isSelected ? colors.primary : colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setSelectedAccountId(acc.id);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    {isBank ? (
+                      <Landmark size={15} color={isSelected ? colors.primary : colors.textSecondary} />
+                    ) : (
+                      <Wallet size={15} color={isSelected ? colors.primary : colors.textSecondary} />
+                    )}
+                    <Text
+                      style={[
+                        styles.accountChipText,
+                        {
+                          color: isSelected ? colors.primary : colors.text,
+                          fontFamily: isSelected ? fonts.bold : fonts.medium,
+                        },
+                      ]}
+                    >
+                      {acc.name}
+                    </Text>
+                    {acc.last4 && (
+                      <Text style={[styles.accountLast4, { color: colors.textSecondary }]}>
+                        ••{acc.last4}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+        </View>
+
+        {(!accounts.length || (txType === "transfer" && accounts.length < 2)) && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={{ paddingVertical: 12 }}
+            onPress={() => setAddingAccount(true)}
+          >
+            <Text style={{ color: colors.primary, fontFamily: fonts.semibold }}>
+              {accounts.length ? "Add a second account to transfer" : "Add your first account"}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {txType !== "transfer" && <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
@@ -354,80 +541,6 @@ export default function QuickAddScreen() {
             })}
           </ScrollView>
         </View>}
-
-        {/* Account Selector */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>
-            {txType === "transfer" ? "FROM ACCOUNT" : "ACCOUNT"}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.accountChipsScroll}
-          >
-            {accounts.map((acc) => {
-              const isSelected = selectedAccountId === acc.id;
-              const isBank = acc.type === "bank";
-
-              return (
-                <TouchableOpacity
-                  key={acc.id}
-                  style={[
-                    styles.accountChip,
-                    {
-                      backgroundColor: isSelected ? colors.surfaceElevated : colors.surface,
-                      borderColor: isSelected ? colors.primary : colors.border,
-                    },
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setSelectedAccountId(acc.id);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  {isBank ? (
-                    <Landmark size={15} color={isSelected ? colors.primary : colors.textSecondary} />
-                  ) : (
-                    <Wallet size={15} color={isSelected ? colors.primary : colors.textSecondary} />
-                  )}
-                  <Text
-                    style={[
-                      styles.accountChipText,
-                      {
-                        color: isSelected ? colors.primary : colors.text,
-                        fontFamily: isSelected ? fonts.bold : fonts.medium,
-                      },
-                    ]}
-                  >
-                    {acc.name}
-                  </Text>
-                  {acc.last4 && (
-                    <Text style={[styles.accountLast4, { color: colors.textSecondary }]}>
-                      ••{acc.last4}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {txType === "transfer" && accounts.length > 1 && <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.semibold }]}>TO ACCOUNT</Text>
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {accounts.filter(a => a.id !== selectedAccountId).map((a, i, choices) => {
-              const selected = choices.some(c => c.id === destination) ? destination === a.id : i === 0;
-              return <TouchableOpacity key={a.id} accessibilityRole="button" accessibilityState={{ selected }}
-                onPress={() => setDestination(a.id)} style={[styles.accountChip, { borderColor: selected ? colors.primary : colors.border }]}>
-                <Text style={{ color: selected ? colors.primary : colors.text }}>{a.name}</Text>
-              </TouchableOpacity>;
-            })}
-          </View>
-        </View>}
-        {(!accounts.length || (txType === "transfer" && accounts.length < 2)) && <TouchableOpacity
-          accessibilityRole="button" style={{ paddingVertical: 12 }} onPress={() => setAddingAccount(true)}>
-          <Text style={{ color: colors.primary }}>{accounts.length ? "Add a second account to transfer" : "Add your first account"}</Text>
-        </TouchableOpacity>}
 
         {/* Optional Note / Merchant */}
         <View style={styles.section}>
@@ -525,32 +638,52 @@ export default function QuickAddScreen() {
         </View>
 
         {saveError ? (
-          <Text
+          <View
             accessibilityRole="alert"
             accessibilityLiveRegion="assertive"
-            style={[styles.errorText, { color: colors.negative, fontFamily: fonts.medium }]}
+            style={[styles.errorBanner, { backgroundColor: colors.negative + "14", borderColor: colors.negative + "44" }]}
           >
-            {saveError}
-          </Text>
+            <Text style={[styles.errorText, { color: colors.negative, fontFamily: fonts.medium }]}>
+              {saveError}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Retry saving"
+              onPress={handleSave}
+              style={styles.errorRetryBtn}
+            >
+              <Text style={[styles.errorRetryText, { color: colors.negative, fontFamily: fonts.bold }]}>
+                Retry
+              </Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={createTxMutation.isPending ? "Saving transaction" : "Save " + formatMoney(amountPaise)}
           style={[
             styles.saveButton,
             {
               backgroundColor: colors.primary,
               shadowColor: colors.primary,
+              opacity: createTxMutation.isPending || !selectedAccountId || (txType === "transfer" && accounts.length < 2) ? 0.6 : 1,
             },
           ]}
           disabled={createTxMutation.isPending || !selectedAccountId || (txType === "transfer" && accounts.length < 2)}
           onPress={handleSave}
           activeOpacity={0.85}
         >
-          <Check size={20} color={colors.onPrimary} strokeWidth={2.8} />
+          {createTxMutation.isPending ? (
+            <ActivityIndicator size="small" color={colors.onPrimary} />
+          ) : (
+            <Check size={20} color={colors.onPrimary} strokeWidth={2.8} />
+          )}
           <Text style={[styles.saveButtonText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
             {createTxMutation.isPending ? "Saving…" : "Save " + formatMoney(amountPaise)}
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <AddAccountModal visible={addingAccount} onClose={() => setAddingAccount(false)} />
       {/* Full Category Picker Bottom Sheet */}
@@ -571,6 +704,37 @@ export default function QuickAddScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  transferBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    gap: 8,
+  },
+  transferSubLabel: {
+    fontSize: 10,
+    letterSpacing: 0.8,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  errorRetryBtn: {
+    minHeight: 36,
+    paddingHorizontal: 10,
+    justifyContent: "center",
+  },
+  errorRetryText: {
+    fontSize: 13,
   },
   header: {
     flexDirection: "row",
