@@ -17,10 +17,11 @@ import { useTheme } from "@/theme";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { LogIn, ShieldAlert } from "lucide-react-native";
 
-const ZENNY_LOGO = require("../../../assets/images/zenny_logo.png");
+const SYMBOL_LIGHT = require("../../../assets/branding/logo/symbol-light.png");
+const SYMBOL_DARK = require("../../../assets/branding/logo/symbol-dark.png");
 
 export default function SignInScreen() {
-  const { colors, fonts } = useTheme() as any;
+  const { isDark, colors, fonts } = useTheme() as any;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -68,7 +69,12 @@ export default function SignInScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={[styles.logoBadge, { backgroundColor: colors.balanceCard, borderColor: colors.border }]}>
-            <Image source={ZENNY_LOGO} contentFit="contain" style={styles.logoImage} accessible={false} />
+            <Image
+              source={isDark ? SYMBOL_DARK : SYMBOL_LIGHT}
+              contentFit="contain"
+              style={styles.logoImage}
+              accessible={false}
+            />
           </View>
           <Text style={[styles.appName, { color: colors.text, fontFamily: fonts?.extrabold || "System" }]}>
             zenny

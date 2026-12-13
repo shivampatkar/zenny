@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme";
 import { useSession } from "@/features/auth/useSession";
@@ -28,7 +29,6 @@ import {
   ChevronRight,
   Download,
   Fingerprint,
-  Info,
   Landmark,
   MessageCircle,
   Moon,
@@ -44,7 +44,7 @@ export default function SettingsScreen() {
   const { user, isConfigured, signOut } = useSession();
   const [authError, setAuthError] = React.useState("");
   const categoryList = useCategories();
-  const { colors, fonts, themeMode, setThemeMode } = useTheme();
+  const { isDark, colors, fonts, themeMode, setThemeMode } = useTheme();
   const { data: accounts = [] } = useAccounts();
   const { data: transactions = [] } = useTransactions();
   const { isLockEnabled, setLockEnabled } = useAppLock();
@@ -451,7 +451,16 @@ export default function SettingsScreen() {
           <View style={[styles.cardGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.simpleRow}>
               <View style={[styles.iconBox, { backgroundColor: colors.surfaceElevated }]}>
-                <Info size={18} color={colors.textSecondary} />
+                <Image
+                  source={
+                    isDark
+                      ? require("../../assets/branding/logo/symbol-dark.png")
+                      : require("../../assets/branding/logo/symbol-light.png")
+                  }
+                  contentFit="contain"
+                  style={{ width: 22, height: 22 }}
+                  accessible={false}
+                />
               </View>
               <View style={styles.themeInfo}>
                 <Text style={[styles.themeTitle, { color: colors.text, fontFamily: fonts.semibold }]}>
