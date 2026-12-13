@@ -114,9 +114,10 @@ export default function InsightsScreen() {
   };
 
   // Compute responsive bar width and spacing for 7 bars inside chartContainerWidth
-  const usableWidth = Math.max(220, chartContainerWidth - 20);
-  const barWidth = Math.max(18, Math.min(32, Math.floor((usableWidth - 6 * 12) / 7)));
-  const barSpacing = Math.max(8, Math.floor((usableWidth - barWidth * 7) / 6));
+  const usableWidth = Math.max(240, chartContainerWidth - 32);
+  const sidePad = 8;
+  const barWidth = Math.max(18, Math.min(28, Math.floor((usableWidth - sidePad * 2 - 6 * 10) / 7)));
+  const barSpacing = Math.max(8, Math.floor((usableWidth - sidePad * 2 - barWidth * 7) / 6));
 
   const maxDayRupees = Math.max(
     100,
@@ -366,8 +367,9 @@ export default function InsightsScreen() {
                   height={140}
                   barWidth={barWidth}
                   spacing={barSpacing}
-                  initialSpacing={6}
-                  endSpacing={6}
+                  initialSpacing={sidePad}
+                  endSpacing={sidePad}
+                  yAxisLabelWidth={0}
                   noOfSections={3}
                   maxValue={maxDayRupees}
                   roundedTop

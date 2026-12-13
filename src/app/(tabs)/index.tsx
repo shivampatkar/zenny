@@ -745,10 +745,10 @@ const styles = StyleSheet.create({
 
   actionsRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   primaryActionSlot: {
-    flex: 1.25,
+    flex: 1.05,
     minWidth: 0,
   },
   secondaryActionSlot: {
@@ -756,17 +756,17 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   actionBtn: {
-    minHeight: 50,
-    borderRadius: 16,
+    minHeight: 48,
+    borderRadius: 15,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 10,
+    gap: 5,
+    paddingHorizontal: 8,
   },
   actionLabel: {
-    fontSize: 13,
+    fontSize: 12.5,
   },
 
   section: {
