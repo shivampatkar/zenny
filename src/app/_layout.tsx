@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Stack } from "expo-router";
@@ -15,6 +15,7 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { ThemeProvider, useTheme } from "@/theme";
+import { AnimatedSplash } from "@/components/AnimatedSplash";
 import { Toast } from "@/components/Toast";
 import { useSession } from "@/features/auth/useSession";
 import { useLedgerStore } from "@/features/ledgers/store";
@@ -22,13 +23,41 @@ import { LockOverlay } from "@/features/security/LockOverlay";
 
 SplashScreen.preventAutoHideAsync();
 
-function RootNavigator() {
+function RootNavigator({
+  fontsReady,
+  onBootReadyChange,
+}: {
+  fontsReady: boolean;
+  onBootReadyChange: (ready: boolean) => void;
+}) {
   const { loading, user } = useSession();
+
+  useEffect(() => {
+    if (loading) {
+      onBootReadyChange(false);
+    }
+  }, [loading, onBootReadyChange]);
+
   if (loading) return null;
-  return <BookNavigator key={user?.id ?? "local"} owner={user?.id ?? null} />;
+  return (
+    <BookNavigator
+      key={user?.id ?? "local"}
+      owner={user?.id ?? null}
+      fontsReady={fontsReady}
+      onBootReadyChange={onBootReadyChange}
+    />
+  );
 }
 
-function BookNavigator({ owner }: { owner: string | null }) {
+function BookNavigator({
+  owner,
+  fontsReady,
+  onBootReadyChange,
+}: {
+  owner: string | null;
+  fontsReady: boolean;
+  onBootReadyChange: (ready: boolean) => void;
+}) {
   const { isDark, isReady, colors } = useTheme();
 
   const [loaded, setLoaded] = React.useState<string | null | undefined>(undefined);
@@ -42,14 +71,12 @@ function BookNavigator({ owner }: { owner: string | null }) {
     return () => { mounted = false; };
   }, [owner, attempt]);
 
-  // Keep the splash up until the saved theme is known, so there is no light/dark flash on launch.
+  const booksResolved = loaded === owner || failed;
   useEffect(() => {
-    if (isReady) {
-      SplashScreen.hideAsync();
-    }
-  }, [isReady]);
+    onBootReadyChange(booksResolved);
+  }, [booksResolved, onBootReadyChange]);
 
-  if (!isReady) {
+  if (!isReady || !fontsReady) {
     return null;
   }
 
@@ -123,6 +150,37 @@ function BookNavigator({ owner }: { owner: string | null }) {
   );
 }
 
+function SplashGate({ fontsReady }: { fontsReady: boolean }) {
+  const { isDark, isReady, colors } = useTheme();
+  const [bootReady, setBootReady] = useState(false);
+  const [showColdSplash, setShowColdSplash] = useState(true);
+
+  const handleSplashLayout = useCallback(() => {
+    void SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
+  const handleSplashComplete = useCallback(() => {
+    setShowColdSplash(false);
+  }, []);
+
+  const appReady = fontsReady && isReady && bootReady;
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <RootNavigator fontsReady={fontsReady} onBootReadyChange={setBootReady} />
+      {showColdSplash ? (
+        <AnimatedSplash
+          isDark={isDark}
+          ready={appReady}
+          onLayoutReady={handleSplashLayout}
+          onComplete={handleSplashComplete}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
@@ -139,15 +197,13 @@ export default function RootLayout() {
     }
   }, [fontError]);
 
-  if (!fontsLoaded && !fontError) {
-    return null;
-  }
+  const fontsReady = fontsLoaded || Boolean(fontError);
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <RootNavigator />
+          <SplashGate fontsReady={fontsReady} />
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
