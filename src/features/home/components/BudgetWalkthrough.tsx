@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import { useReducedMotion } from "react-native-reanimated";
-import { useIsFocused } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router";
 import { create } from "zustand";
 import { ArrowRight, BookOpen } from "lucide-react-native";
 import { formatMoney } from "@/lib/money";
@@ -57,18 +57,21 @@ export function requestBudgetWalkthroughReplay() {
   useWalkthroughStore.getState().requestReplay();
 }
 
-function useSafeIsFocused(): boolean {
-  try {
-    return useIsFocused();
-  } catch {
-    return true;
-  }
+function useScreenFocused(): boolean {
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, [])
+  );
+  return focused;
 }
 
 export function BudgetWalkthrough() {
   const { colors, fonts } = useTheme();
   const reduceMotion = useReducedMotion();
-  const isFocused = useSafeIsFocused();
+  const isFocused = useScreenFocused();
   const step = useWalkthroughStore((state) => state.step);
   const setStep = useWalkthroughStore((state) => state.setStep);
   const [hasSeen, setHasSeen] = useState<boolean>(true);
