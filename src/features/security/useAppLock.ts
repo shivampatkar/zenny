@@ -82,7 +82,7 @@ export function useAppLock() {
       "change",
       (nextAppState: AppStateStatus) => {
         if (
-          appState.current.match(/inactive|background/) &&
+          (appState.current === "inactive" || appState.current === "background") &&
           nextAppState === "active"
         ) {
           if (isLockEnabled) {

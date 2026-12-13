@@ -2,15 +2,15 @@ import React, { useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Animated as RNAnimated,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import Swipeable from "react-native-gesture-handler/Swipeable";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Reanimated, {
   Easing,
+  type SharedValue,
   runOnJS,
   useAnimatedStyle,
   useReducedMotion,
@@ -35,6 +35,14 @@ import { formatMoney } from "@/lib/money";
 import { useCategories } from "@/features/categories/hooks";
 import { CategoryIcon } from "@/features/categories/components/CategoryIcon";
 
+function SwipeIcon({ progress, children }: { progress: SharedValue<number>; children: React.ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceMotion ? 1 : 0.6 + Math.min(1, Math.max(0, progress.get())) * 0.48 }],
+  }));
+  return <Reanimated.View style={style}>{children}</Reanimated.View>;
+}
+
 interface PendingTransactionCardProps {
   transaction: Transaction;
   onApprove: (id: string, categoryId?: string | null) => Promise<unknown> | void;
@@ -55,7 +63,7 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
   const categoryList = useCategories();
   const { colors, fonts } = useTheme();
   const reduceMotion = useReducedMotion();
-  const swipeableRef = useRef<Swipeable>(null);
+  const swipeableRef = useRef<SwipeableMethods>(null);
   const approvingLockRef = useRef(false);
 
   const [isSaving, setIsSaving] = useState(false);
@@ -63,12 +71,13 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
 
   const slideX = useSharedValue(0);
   const opacity = useSharedValue(1);
-  const maxHeight = useSharedValue(280);
+  const rowHeight = useSharedValue(0);
+  const collapse = useSharedValue(0);
   const bottomGap = useSharedValue(12);
 
   const containerAnimatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.get(),
-    maxHeight: maxHeight.get(),
+    maxHeight: collapse.get() > 0 ? rowHeight.get() * (1 - collapse.get()) : undefined,
     marginBottom: bottomGap.get(),
     transform: [{ translateX: slideX.get() }],
     overflow: "hidden",
@@ -99,8 +108,8 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
       slideX.set(withTiming(360, timing));
       opacity.set(withTiming(0, timing));
       bottomGap.set(withTiming(0, timing));
-      maxHeight.set(
-        withTiming(0, timing, (finished) => {
+      collapse.set(
+        withTiming(1, timing, (finished) => {
           if (finished) {
             runOnJS(finishExit)();
           }
@@ -128,21 +137,12 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
     }
   };
 
-  const renderLeftActions = (
-    _progress: RNAnimated.AnimatedInterpolation<number>,
-    dragX: RNAnimated.AnimatedInterpolation<number>
-  ) => {
-    const scale = dragX.interpolate({
-      inputRange: [0, 80],
-      outputRange: [0.6, 1.08],
-      extrapolate: "clamp",
-    });
-
+  const renderLeftActions = (progress: SharedValue<number>) => {
     return (
       <View style={[styles.leftSwipeAction, { backgroundColor: colors.primary }]}>
-        <RNAnimated.View style={{ transform: [{ scale }] }}>
+        <SwipeIcon progress={progress}>
           <Check size={24} color={colors.onPrimary} strokeWidth={2.8} />
-        </RNAnimated.View>
+        </SwipeIcon>
         <Text style={[styles.swipeActionText, { color: colors.onPrimary, fontFamily: fonts.bold }]}>
           Approve
         </Text>
@@ -150,21 +150,12 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
     );
   };
 
-  const renderRightActions = (
-    _progress: RNAnimated.AnimatedInterpolation<number>,
-    dragX: RNAnimated.AnimatedInterpolation<number>
-  ) => {
-    const scale = dragX.interpolate({
-      inputRange: [-80, 0],
-      outputRange: [1.08, 0.6],
-      extrapolate: "clamp",
-    });
-
+  const renderRightActions = (progress: SharedValue<number>) => {
     return (
       <View style={[styles.rightSwipeAction, { backgroundColor: colors.negative }]}>
-        <RNAnimated.View style={{ transform: [{ scale }] }}>
+        <SwipeIcon progress={progress}>
           <X size={24} color="#FFFFFF" strokeWidth={2.8} />
-        </RNAnimated.View>
+        </SwipeIcon>
         <Text style={[styles.swipeActionText, { color: "#FFFFFF", fontFamily: fonts.bold }]}>
           Dismiss
         </Text>
@@ -173,7 +164,7 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
   };
 
   const handleSwipeOpen = (direction: "left" | "right") => {
-    if (direction === "left") {
+    if (direction === "right") {
       void triggerApprove();
     } else {
       void handleDismiss();
@@ -181,7 +172,12 @@ export const PendingTransactionCard: React.FC<PendingTransactionCardProps> = ({
   };
 
   return (
-    <Reanimated.View style={[styles.outerWrap, containerAnimatedStyle]}>
+    <Reanimated.View
+      onLayout={({ nativeEvent }) => {
+        if (!approvingLockRef.current) rowHeight.set(nativeEvent.layout.height);
+      }}
+      style={[styles.outerWrap, containerAnimatedStyle]}
+    >
       <Swipeable
         ref={swipeableRef}
         enabled={!isSaving}

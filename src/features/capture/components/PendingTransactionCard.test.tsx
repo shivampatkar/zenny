@@ -57,7 +57,7 @@ jest.mock("expo-haptics", () => ({
   NotificationFeedbackType: { Error: "error", Success: "success" },
 }));
 
-jest.mock("react-native-gesture-handler/Swipeable", () => {
+jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
   const ReactActual = require("react") as typeof React;
   return ReactActual.forwardRef(function MockSwipeable(
     props: { children?: React.ReactNode },
@@ -105,6 +105,22 @@ const pendingTx: Transaction = {
   upi_ref: "123456",
   created_at: "2026-12-12T10:00:00.000Z",
 };
+
+it.each(["right", "left"] as const)("maps the SDK 58 %s swipe to its visible action", async direction => {
+  const onApprove = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const onDismiss = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<PendingTransactionCard transaction={pendingTx} onApprove={onApprove}
+      onDismiss={onDismiss} onPickCategory={jest.fn()} />);
+  });
+  await act(async () => {
+    tree.root.findAll(n => typeof n.props.onSwipeableOpen === "function")[0].props.onSwipeableOpen(direction);
+  });
+  expect(onApprove).toHaveBeenCalledTimes(direction === "right" ? 1 : 0);
+  expect(onDismiss).toHaveBeenCalledTimes(direction === "left" ? 1 : 0);
+  await act(async () => tree.unmount());
+});
 
 it("blocks duplicate approvals while saving, shows Retry on failure, and calls onApprovedExit after success", async () => {
   let rejectFirst!: (reason?: unknown) => void;

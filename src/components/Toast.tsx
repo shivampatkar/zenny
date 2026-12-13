@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { useTabBarClearance } from "./AppTabBar";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import Animated, {
   Easing,
@@ -75,6 +76,7 @@ const AnimatedCheckmark: React.FC<{ toastId: number; color: string }> = ({ toast
 };
 
 export const Toast: React.FC = () => {
+  const bottom = useTabBarClearance();
   const { colors } = useTheme();
   const { visible, toastId, message, onUndo, hideToast } = useToastStore();
 
@@ -97,7 +99,7 @@ export const Toast: React.FC = () => {
   };
 
   return (
-    <View pointerEvents="box-none" style={styles.container}>
+    <View pointerEvents="box-none" style={[styles.container, { bottom }]}>
       <Animated.View
         entering={FadeInUp.springify().damping(18)}
         exiting={FadeOutDown.duration(200)}
@@ -145,7 +147,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 20,
     right: 20,
-    bottom: 96, // Sits right above floating tab bar
     alignItems: "center",
     zIndex: 9999,
   },

@@ -4,10 +4,12 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 ## Get started
 
+Zenny uses Expo SDK 58. Use Node 24 LTS (24.3 or later in the 24.x line). Rebuild the Android development client after upgrading the SDK to include Zenny’s notification capture module.
+
 1. Install dependencies
 
    ```bash
-   npm install
+   npm ci
    ```
 
 2. Start the app

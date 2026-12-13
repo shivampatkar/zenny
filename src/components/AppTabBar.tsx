@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import type { BottomTabBarProps } from "expo-router/js-tabs";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -127,7 +127,7 @@ const CenterFab: React.FC = () => {
  * Floating pill tab bar: Home · Inbox · [+] · Insights · Udhaar.
  * A selection pill slides between tabs on a spring (UI thread, transform only).
  */
-export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
+export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, emitter, navigateToTab }) => {
   const { colors, isDark } = useTheme();
   const pendingCount = usePendingCount();
   const bottom = useBottomOffset();
@@ -183,13 +183,13 @@ export const AppTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) =>
             const focused = state.index === index;
 
             const onPress = () => {
-              const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+              const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
               if (!focused && !event.defaultPrevented) {
                 Haptics.selectionAsync();
-                navigation.navigate(route.name, route.params);
+                navigateToTab(route.key);
               }
             };
-            const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
+            const onLongPress = () => emitter.emit({ type: "tabLongPress", target: route.key });
 
             return (
               <TabItem

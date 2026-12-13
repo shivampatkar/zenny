@@ -1,6 +1,5 @@
 import React from "react";
 import { Tabs } from "expo-router";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { AppTabBar } from "@/components/AppTabBar";
 import { useTheme } from "@/theme";
 
@@ -9,8 +8,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      // expo-router bundles its own copy of the navigation types, which TS sees as a different (but runtime-identical) type.
-      tabBar={(props) => <AppTabBar {...(props as unknown as BottomTabBarProps)} />}
+      tabBar={(props) => <AppTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },
