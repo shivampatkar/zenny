@@ -1,7 +1,10 @@
 import {
   computeCategoryBreakdown,
   computeMonthlyCashFlow,
+  computeWeeklyActivity,
   detectRecurringSubscriptions,
+  getLocalDateKey,
+  getWeekStartMonday,
 } from "./analytics";
 import { Category } from "@/features/categories/types";
 import { Transaction } from "@/features/transactions/types";
@@ -139,5 +142,79 @@ describe("Insights Analytics Engine", () => {
     expect(recurring[0].name.toLowerCase()).toContain("netflix");
     expect(recurring[0].amount).toBe(64900);
     expect(recurring[0].frequency).toBe("Monthly");
+  });
+
+  it("includes uncategorised confirmed expenses in category breakdown totals", () => {
+    const txsWithUncat: Transaction[] = [
+      ...mockTransactions,
+      {
+        id: "tx-uncat",
+        user_id: "u1",
+        ledger_id: "l1",
+        account_id: "a1",
+        to_account_id: null,
+        type: "expense",
+        direction: "out",
+        amount: 35100, // ₹351 -> total becomes ₹41,000
+        category_id: null,
+        merchant: "Local Stall",
+        note: null,
+        occurred_at: new Date(2026, 9, 15, 11, 0, 0).toISOString(),
+        status: "confirmed",
+        sources: ["manual"],
+        upi_ref: null,
+        created_at: new Date(2026, 9, 15, 11, 0, 0).toISOString(),
+      },
+    ];
+
+    const breakdown = computeCategoryBreakdown(txsWithUncat, mockCategories, "2026-10");
+    const uncat = breakdown.find((c) => c.category_id === "uncategorised");
+    expect(uncat).toBeDefined();
+    expect(uncat?.category_name).toBe("Uncategorised");
+    expect(uncat?.total_spent).toBe(35100);
+    const total = breakdown.reduce((s, c) => s + c.total_spent, 0);
+    expect(total).toBe(4100000);
+  });
+
+  it("computes Monday-Sunday weekly activity with local occurrence dates and zero-spend days", () => {
+    const monday = getWeekStartMonday(new Date(2026, 11, 9)); // Wed Dec 9, 2026 -> Mon Dec 7, 2026
+    const wedStart = new Date(2026, 11, 9, 10, 0, 0);
+    const wedEvening = new Date(2026, 11, 9, 20, 0, 0);
+
+    const txs: Transaction[] = [
+      {
+        ...mockTransactions[1],
+        id: "w1",
+        amount: 25000, // ₹250
+        occurred_at: wedStart.toISOString(),
+      },
+      {
+        ...mockTransactions[1],
+        id: "w2",
+        amount: 40000, // ₹400
+        occurred_at: wedEvening.toISOString(),
+      },
+      {
+        ...mockTransactions[1],
+        id: "w-pending",
+        amount: 50000,
+        status: "pending",
+        occurred_at: wedEvening.toISOString(),
+      },
+    ];
+
+    const weekly = computeWeeklyActivity(txs, monday);
+    expect(weekly.days).toHaveLength(7);
+    expect(weekly.days[0].dayShort).toBe("Mon");
+    expect(weekly.days[6].dayShort).toBe("Sun");
+    expect(weekly.weekTotalPaise).toBe(65000);
+
+    const wedBucket = weekly.days.find((d) => d.dateKey === getLocalDateKey(wedStart));
+    expect(wedBucket?.totalPaise).toBe(65000);
+    expect(wedBucket?.transactions).toHaveLength(2);
+
+    const monBucket = weekly.days[0];
+    expect(monBucket.totalPaise).toBe(0);
+    expect(monBucket.transactions).toHaveLength(0);
   });
 });

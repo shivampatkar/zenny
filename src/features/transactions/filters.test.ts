@@ -107,6 +107,13 @@ describe("Transaction filters, grouping & cloud pagination", () => {
       search: "blue tokai",
     });
     expect(bookBOnly.map((t) => t.id)).toEqual(["other-book"]);
+
+    const uncatTx = makeTx({ id: "uncat-1", ledger_id: "book-a", category_id: null });
+    const uncatMatch = filterTransactions([...all, uncatTx], DEFAULT_CATEGORIES, {
+      ledgerId: "book-a",
+      categoryId: "uncategorised",
+    });
+    expect(uncatMatch.map((t) => t.id)).toEqual(["uncat-1"]);
   });
 
   it("fetches all cloud pages via .range() so search covers older cloud history", async () => {
