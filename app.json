@@ -25,7 +25,9 @@
         "android.permission.RECEIVE_SMS",
         "android.permission.READ_SMS",
         "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
-      ]
+      ],
+      "package": "com.shivampatkar.zenny",
+      "versionCode": 1
     },
     "web": {
       "output": "static",
